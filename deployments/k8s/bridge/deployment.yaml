@@ -1,0 +1,132 @@
+# Bridge Proxy Deployment — Active-Active Replicas across 3 Zimbabwe sites
+# Improvement 4.4: Bridge Resilience with Active-Active Replicas
+# ISO/IEC 22301: Business continuity — redundant deployment
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bridge-proxy
+  namespace: bridge
+  labels:
+    app: bridge-proxy
+    version: v1
+    tier: data-plane
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: bridge-proxy
+  template:
+    metadata:
+      labels:
+        app: bridge-proxy
+        version: v1
+        tier: data-plane
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "bridge"
+    spec:
+      serviceAccountName: bridge-proxy
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values:
+                      - bridge-proxy
+              topologyKey: topology.kubernetes.io/zone
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/data-plane
+                    operator: Exists
+      containers:
+        - name: bridge
+          image: sovereign-baas/bridge:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: grpc
+              containerPort: 50052
+              protocol: TCP
+            - name: http-checkpoint
+              containerPort: 8081
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: BRIDGE_SITE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: BRIDGE_LOG_LEVEL
+              value: "info"
+            - name: POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: bridge-postgres
+                  key: dsn
+            - name: NATS_URL
+              value: "nats://nats.nats.svc:4222"
+            - name: VAULT_ADDR
+              value: "http://vault.infrastructure.svc:8200"
+          livenessProbe:
+            grpc:
+              port: 50052
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            grpc:
+              port: 50052
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          startupProbe:
+            grpc:
+              port: 50052
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12  # 60s max startup
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "2000m"
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/tls
+              readOnly: true
+            - name: fabric-msp
+              mountPath: /etc/hyperledger/fabric/msp
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: bridge-tls-secret
+        - name: fabric-msp
+          secret:
+            secretName: bridge-fabric-msp
+      terminationGracePeriodSeconds: 60

@@ -1,0 +1,247 @@
+syntax = "proto3";
+
+package control.oracle.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/oracle/v1;oraclev1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/oracle/v1/source.proto";
+import "google/protobuf/timestamp.proto";
+
+service OracleGatewayService {
+  rpc RegisterSource(RegisterSourceRequest) returns (RegisterSourceResponse);
+  rpc GetSource(GetSourceRequest) returns (GetSourceResponse);
+  rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
+  rpc UpdateSource(UpdateSourceRequest) returns (UpdateSourceResponse);
+  rpc SuspendSource(SuspendSourceRequest) returns (SuspendSourceResponse);
+  rpc ResumeSource(ResumeSourceRequest) returns (ResumeSourceResponse);
+
+  rpc InjectData(InjectDataRequest) returns (InjectDataResponse);
+  rpc InjectDataStream(stream InjectDataStreamRequest) returns (stream InjectDataStreamResponse);
+
+  rpc GetSequenceLedger(GetSequenceLedgerRequest) returns (GetSequenceLedgerResponse);
+  rpc GetSequenceGaps(GetSequenceGapsRequest) returns (GetSequenceGapsResponse);
+  rpc ResolveGap(ResolveGapRequest) returns (ResolveGapResponse);
+
+  rpc GetOutboundQueue(GetOutboundQueueRequest) returns (GetOutboundQueueResponse);
+  rpc RetryOutbound(RetryOutboundRequest) returns (RetryOutboundResponse);
+
+  rpc ListIngestionLogs(ListIngestionLogsRequest) returns (ListIngestionLogsResponse);
+  rpc GetVerificationFailures(GetVerificationFailuresRequest) returns (GetVerificationFailuresResponse);
+}
+
+message RegisterSourceRequest {
+  common.v1.RequestContext context = 1;
+  string name = 2;
+  string endpoint = 3;
+  OracleSourceType source_type = 4;
+  bytes public_key = 5;
+  SignatureScheme signature_scheme = 6;
+  uint64 rate_limit_per_second = 7;
+  string description = 8;
+  repeated string authorized_channels = 9;
+  repeated string authorized_chaincodes = 10;
+}
+
+message RegisterSourceResponse {
+  oneof result {
+    OracleSource source = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetSourceRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+}
+
+message GetSourceResponse {
+  oneof result {
+    OracleSource source = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListSourcesRequest {
+  common.v1.RequestContext context = 1;
+  OracleSourceType source_type = 2;
+  OracleSourceStatus filter_status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListSourcesResponse {
+  repeated OracleSource sources = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message UpdateSourceRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  string name = 3;
+  string endpoint = 4;
+  bytes public_key = 5;
+  uint64 rate_limit_per_second = 6;
+  repeated string authorized_channels = 7;
+  repeated string authorized_chaincodes = 8;
+}
+
+message UpdateSourceResponse {
+  oneof result {
+    OracleSource source = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SuspendSourceRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  string reason = 3;
+}
+
+message SuspendSourceResponse {
+  oneof result {
+    OracleSource source = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ResumeSourceRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  string reason = 3;
+  bytes authorization_signature = 4;
+}
+
+message ResumeSourceResponse {
+  oneof result {
+    OracleSource source = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message InjectDataRequest {
+  common.v1.RequestContext context = 1;
+  OraclePayload payload = 2;
+  string target_channel = 3;
+  string target_chaincode = 4;
+}
+
+message InjectDataResponse {
+  oneof result {
+    InjectDataSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message InjectDataSuccess {
+  string ingestion_id = 1;
+  string transaction_id = 2;
+  IngestionStatus status = 3;
+  uint64 latency_ms = 4;
+}
+
+message InjectDataStreamRequest {
+  common.v1.RequestContext context = 1;
+  OraclePayload payload = 2;
+  string target_channel = 3;
+  string target_chaincode = 4;
+}
+
+message InjectDataStreamResponse {
+  oneof result {
+    InjectDataSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetSequenceLedgerRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  string channel_id = 3;
+}
+
+message GetSequenceLedgerResponse {
+  oneof result {
+    SequenceLedger ledger = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetSequenceGapsRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  string channel_id = 3;
+  GapStatus filter_status = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message GetSequenceGapsResponse {
+  repeated SequenceGap gaps = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ResolveGapRequest {
+  common.v1.RequestContext context = 1;
+  string gap_id = 2;
+  string resolution_type = 3;
+  string resolution_tx_id = 4;
+}
+
+message ResolveGapResponse {
+  oneof result {
+    SequenceGap gap = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetOutboundQueueRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  OutboundStatus filter_status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message GetOutboundQueueResponse {
+  repeated OutboundRequest requests = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RetryOutboundRequest {
+  common.v1.RequestContext context = 1;
+  string request_id = 2;
+}
+
+message RetryOutboundResponse {
+  oneof result {
+    OutboundRequest request = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListIngestionLogsRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  IngestionStatus filter_status = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListIngestionLogsResponse {
+  repeated IngestionLog logs = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetVerificationFailuresRequest {
+  common.v1.RequestContext context = 1;
+  string source_id = 2;
+  FailureType filter_type = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message GetVerificationFailuresResponse {
+  repeated VerificationFailure failures = 1;
+  common.v1.PaginationResponse pagination = 2;
+}

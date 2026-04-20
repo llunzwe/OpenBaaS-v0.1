@@ -1,0 +1,38 @@
+# Patroni PostgreSQL Services
+# Separate services for primary (read-write) and replicas (read-only)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-primary
+  namespace: database
+  labels:
+    app: patroni
+    role: master
+spec:
+  type: ClusterIP
+  selector:
+    app: patroni
+    role: master
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-replica
+  namespace: database
+  labels:
+    app: patroni
+    role: replica
+spec:
+  type: ClusterIP
+  selector:
+    app: patroni
+    role: replica
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

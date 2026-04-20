@@ -1,0 +1,76 @@
+# Network Policies for Bridge Namespace
+# Default-deny all ingress/egress, then allow explicit paths.
+# ISO/IEC 27001: Network segmentation and access control
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: bridge
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bridge-proxy
+  namespace: bridge
+spec:
+  podSelector:
+    matchLabels:
+      app: bridge-proxy
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: api-gateway
+        - namespaceSelector:
+            matchLabels:
+              name: compliance
+      ports:
+        - protocol: TCP
+          port: 50052
+        - protocol: TCP
+          port: 8081
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+  egress:
+    # DNS resolution (required for all pods)
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: database
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: nats
+      ports:
+        - protocol: TCP
+          port: 4222
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: infrastructure
+      ports:
+        - protocol: TCP
+          port: 8200

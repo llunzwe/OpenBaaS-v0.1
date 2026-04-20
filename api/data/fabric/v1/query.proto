@@ -1,0 +1,199 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+import "data/fabric/v1/chaincode.proto";
+
+// ============================================================================
+// Ledger Query Primitives
+// ============================================================================
+
+// QueryRequest is a generic rich query against CouchDB state database.
+message QueryRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string collection = 3; // empty for public data
+  string query_string = 4; // CouchDB Mango JSON query
+  string bookmark = 5;
+  int32 page_size = 6;
+}
+
+// QueryResponse is the result of a rich query.
+message QueryResponse {
+  repeated KV results = 1;
+  string bookmark = 2;
+  int32 fetched_records_count = 3;
+}
+
+// KV is a key-value pair returned by ledger queries.
+message KV {
+  string namespace = 1;
+  string key = 2;
+  bytes value = 3;
+  bytes version = 4; // Composite key version (block_num:tx_num)
+}
+
+// KeyModification tracks the history of a single key.
+message KeyModification {
+  bytes value = 1;
+  bytes version = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  bool is_delete = 4;
+  string transaction_id = 5;
+}
+
+// QueryHistoryRequest requests the history of a key.
+message QueryHistoryRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string collection = 3;
+  string key = 4;
+}
+
+// QueryHistoryResponse returns the history of a key.
+message QueryHistoryResponse {
+  repeated KeyModification modifications = 1;
+}
+
+// ============================================================================
+// Private Data Query
+// ============================================================================
+
+// PrivateDataQueryRequest queries private data collections.
+message PrivateDataQueryRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string collection = 3;
+  string query_string = 4;
+  string target_peer = 5; // Which peer to query (must be authorized)
+}
+
+// CollectionConfigQueryRequest queries collection configurations.
+message CollectionConfigQueryRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+}
+
+// CollectionConfigQueryResponse returns collection configurations.
+message CollectionConfigQueryResponse {
+  repeated CollectionConfig configs = 1;
+}
+
+// ============================================================================
+// Chaincode Discovery
+// ============================================================================
+
+// ChaincodeQueryRequest queries chaincode metadata.
+message ChaincodeQueryRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+}
+
+// ChaincodeQueryResponse returns chaincode metadata.
+message ChaincodeQueryResponse {
+  string name = 1;
+  string version = 2;
+  bytes endorsement_policy = 3;
+  repeated CollectionConfig collections = 4;
+  bool init_required = 5;
+}
+
+// ============================================================================
+// Peer Discovery
+// ============================================================================
+
+// PeerQueryRequest queries peer information.
+message PeerQueryRequest {
+  string channel_id = 1;
+}
+
+// PeerQueryResponse returns peer information for a channel.
+message PeerQueryResponse {
+  repeated PeerInfo peers = 1;
+}
+
+message PeerInfo {
+  string msp_id = 1;
+  string endpoint = 2;
+  int64 ledger_height = 3;
+  bytes tls_cert_hash = 4;
+  bool is_anchor = 5;
+  bool is_leader = 6;
+}
+
+// ============================================================================
+// Block and Transaction Queries
+// ============================================================================
+
+// QueryBlockByNumberRequest requests a block by number.
+message QueryBlockByNumberRequest {
+  string channel_id = 1;
+  uint64 block_number = 2;
+}
+
+// QueryBlockByHashRequest requests a block by hash.
+message QueryBlockByHashRequest {
+  string channel_id = 1;
+  bytes block_hash = 2;
+}
+
+// QueryTransactionByIDRequest requests a transaction by ID.
+message QueryTransactionByIDRequest {
+  string channel_id = 1;
+  string transaction_id = 2;
+}
+
+// QueryChainInfoRequest requests chain information.
+message QueryChainInfoRequest {
+  string channel_id = 1;
+}
+
+// QueryChainInfoResponse returns chain height and current block hash.
+message QueryChainInfoResponse {
+  uint64 height = 1;
+  bytes current_block_hash = 2;
+  bytes previous_block_hash = 3;
+}
+
+// ============================================================================
+// Channel Query
+// ============================================================================
+
+// QueryChannelsRequest lists channels a peer has joined.
+message QueryChannelsRequest {
+  string peer_endpoint = 1;
+}
+
+// QueryChannelsResponse returns the list of joined channels.
+message QueryChannelsResponse {
+  repeated ChannelInfo channels = 1;
+}
+
+message ChannelInfo {
+  string channel_id = 1;
+}
+
+// ============================================================================
+// Installed Chaincode Query
+// ============================================================================
+
+// QueryInstalledChaincodesRequest lists installed chaincodes on a peer.
+message QueryInstalledChaincodesRequest {
+  string peer_endpoint = 1;
+}
+
+// QueryInstalledChaincodesResponse returns installed chaincodes.
+message QueryInstalledChaincodesResponse {
+  repeated InstalledChaincodeInfo chaincodes = 1;
+}
+
+message InstalledChaincodeInfo {
+  string package_id = 1;
+  string label = 2;
+  bytes package_hash = 3;
+  string chaincode_id = 4;
+  string version = 5;
+}

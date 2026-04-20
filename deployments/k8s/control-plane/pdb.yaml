@@ -1,0 +1,58 @@
+# PodDisruptionBudgets for Control Plane Services
+# Ensures at least one replica is available during voluntary disruptions.
+# ISO/IEC 22301: Business continuity — maintain availability during maintenance
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-gateway
+  namespace: control-plane
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: tis
+  namespace: control-plane
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: tis
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: policy-engine
+  namespace: control-plane
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: policy-engine
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: oracle-gateway
+  namespace: control-plane
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: oracle-gateway
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: compliance
+  namespace: control-plane
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: compliance

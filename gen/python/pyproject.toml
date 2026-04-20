@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sovereign-gen"
+version = "0.1.0"
+description = "Generated protobuf Python code for Sovereign BaaS Kernel"
+requires-python = ">=3.12"
+dependencies = [
+    "grpcio>=1.64.0",
+    "protobuf>=5.27.0",
+]
+
+[tool.setuptools]
+packages = ["common", "control", "data", "events", "shared"]

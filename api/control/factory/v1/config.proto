@@ -1,0 +1,226 @@
+syntax = "proto3";
+
+package control.factory.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/factory/v1;factoryv1";
+
+import "common/v1/types.proto";
+import "data/fabric/v1/config.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Fabric Organization and Channel Configuration
+// ============================================================================
+
+message FabricOrganization {
+  string msp_id = 1;
+  string name = 2;
+  common.v1.MSPBundle msp_bundle = 3;
+  repeated FabricPolicy policies = 4;
+  repeated AnchorPeerConfig anchor_peers = 5;
+  bytes msp_config_bytes = 6;
+  common.v1.Certificate tls_root_cert = 7;
+  common.v1.Certificate tls_intermediate_cert = 8;
+}
+
+message AnchorPeerConfig {
+  string host = 1;
+  int32 port = 2;
+  string msp_id = 3;
+  common.v1.Certificate tls_cert = 4;
+}
+
+message FabricPolicy {
+  string name = 1;
+  oneof type {
+    FactorySignaturePolicyEnvelope signature_policy = 2;
+    FactoryImplicitMetaPolicy implicit_meta_policy = 3;
+  }
+  string description = 4;
+}
+
+message FactorySignaturePolicyEnvelope {
+  int32 version = 1;
+  data.fabric.v1.SignaturePolicy rule = 2;
+  repeated data.fabric.v1.MSPPrincipal identities = 3;
+}
+
+message FactoryImplicitMetaPolicy {
+  string rule = 1;
+  string sub_policy = 2;
+}
+
+// ============================================================================
+// Channel Configuration
+// ============================================================================
+
+message ChannelConfig {
+  string channel_id = 1;
+  data.fabric.v1.ConfigGroup channel_group = 2;
+  bytes config_bytes = 3;
+  bytes config_hash = 4;
+}
+
+message OrdererConfiguration {
+  string consensus_type = 1;
+  bytes consensus_metadata = 2;
+  repeated FabricOrganization organizations = 3;
+  FactoryBatchSize batch_size = 4;
+  FactoryBatchTimeout batch_timeout = 5;
+  repeated string channel_restrictions = 6;
+}
+
+message FactoryBatchSize {
+  int32 max_message_count = 1;
+  int32 absolute_max_bytes = 2;
+  int32 preferred_max_bytes = 3;
+}
+
+message FactoryBatchTimeout {
+  string timeout = 1;
+}
+
+// ============================================================================
+// Consortium and System Channel
+// ============================================================================
+
+message Consortium {
+  string id = 1;
+  string name = 2;
+  repeated FabricOrganization organizations = 3;
+  repeated FabricPolicy policies = 4;
+  FactoryChannelCreationPolicy channel_creation_policy = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message FactoryChannelCreationPolicy {
+  string consortium_name = 1;
+  FabricPolicy policy = 2;
+}
+
+message SystemChannel {
+  string channel_id = 1;
+  repeated FabricOrganization orderer_organizations = 2;
+  repeated Consortium consortiums = 3;
+  map<string, string> capabilities = 4;
+  bytes genesis_block_hash = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// ============================================================================
+// Channel Policy and Capabilities
+// ============================================================================
+
+message ChannelPolicy {
+  string id = 1;
+  string channel_id = 2;
+  string policy_name = 3;
+  FactoryPolicyType policy_type = 4;
+  bytes policy_value = 5;
+  string mod_policy = 6;
+  int32 version = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+enum FactoryPolicyType {
+  POLICY_TYPE_UNSPECIFIED = 0;
+  POLICY_TYPE_SIGNATURE = 1;
+  POLICY_TYPE_IMPLICIT_META = 2;
+}
+
+// ChannelCapability is defined in channel.proto
+
+// ============================================================================
+// Channel Membership
+// ============================================================================
+
+message ChannelMember {
+  string id = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  MemberStatus status = 4;
+  google.protobuf.Timestamp joined_at = 5;
+  string joined_by = 6;
+  google.protobuf.Timestamp removed_at = 7;
+  string removed_by = 8;
+}
+
+enum MemberStatus {
+  MEMBER_STATUS_UNSPECIFIED = 0;
+  MEMBER_STATUS_PENDING = 1;
+  MEMBER_STATUS_ACTIVE = 2;
+  MEMBER_STATUS_SUSPENDED = 3;
+  MEMBER_STATUS_REMOVED = 4;
+}
+
+message ChannelJoinRequest {
+  string id = 1;
+  string channel_id = 2;
+  string requester_msp_id = 3;
+  string target_msp_id = 4;
+  JoinRequestStatus status = 5;
+  bytes proposal = 6;
+  repeated bytes approvals = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp resolved_at = 9;
+}
+
+enum JoinRequestStatus {
+  JOIN_REQUEST_STATUS_UNSPECIFIED = 0;
+  JOIN_REQUEST_STATUS_PENDING = 1;
+  JOIN_REQUEST_STATUS_APPROVED = 2;
+  JOIN_REQUEST_STATUS_REJECTED = 3;
+  JOIN_REQUEST_STATUS_EXPIRED = 4;
+}
+
+// ============================================================================
+// MSP Configuration Storage
+// ============================================================================
+
+message MSPConfigRecord {
+  string id = 1;
+  string msp_id = 2;
+  string channel_id = 3;
+  bytes msp_config_bytes = 4;
+  bytes msp_config_hash = 5;
+  int32 version = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message TLSCACertificate {
+  string id = 1;
+  string msp_id = 2;
+  string channel_id = 3;
+  common.v1.Certificate certificate = 4;
+  bool is_intermediate = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// ============================================================================
+// Config Block Storage
+// ============================================================================
+
+message ConfigBlock {
+  string id = 1;
+  string channel_id = 2;
+  int64 block_number = 3;
+  bytes block_hash = 4;
+  bytes block_bytes = 5;
+  bytes config_hash = 6;
+  bytes previous_config_hash = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// ============================================================================
+// Genesis Block Storage
+// ============================================================================
+
+message GenesisBlock {
+  string id = 1;
+  string channel_id = 2;
+  bytes block_bytes = 3;
+  bytes block_hash = 4;
+  bytes consortium_config = 5;
+  repeated string initial_member_msp_ids = 6;
+  google.protobuf.Timestamp created_at = 7;
+}

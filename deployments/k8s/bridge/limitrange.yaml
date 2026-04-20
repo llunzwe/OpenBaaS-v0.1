@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: bridge-limits
+  namespace: bridge
+spec:
+  limits:
+    - default:
+        memory: 2Gi
+        cpu: "2000m"
+      defaultRequest:
+        memory: 512Mi
+        cpu: "500m"
+      type: Container

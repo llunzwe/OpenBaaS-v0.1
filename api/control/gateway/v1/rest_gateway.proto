@@ -1,0 +1,244 @@
+syntax = "proto3";
+
+package control.gateway.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/gateway/v1;gatewayv1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// REST Gateway Service
+// ============================================================================
+// The REST Gateway provides HTTP/JSON interfaces for tenant developers
+// who prefer standard REST over gRPC. It is a stateless translation layer
+// that forwards requests to the underlying APIGatewayService.
+// ============================================================================
+
+service RESTGatewayService {
+  // GetChaincodeOpenAPI returns an OpenAPI 3.0 spec for a deployed chaincode,
+  // enabling developers to discover available functions and their schemas.
+  rpc GetChaincodeOpenAPI(GetChaincodeOpenAPIRequest) returns (GetChaincodeOpenAPIResponse);
+
+  // SubmitTransactionREST accepts a JSON-encoded transaction request,
+  // translates it to gRPC, handles endorsement, and returns a transaction ID.
+  rpc SubmitTransactionREST(SubmitTransactionRESTRequest) returns (SubmitTransactionRESTResponse);
+
+  // QueryTransactionREST executes a read-only chaincode query via REST.
+  rpc QueryTransactionREST(QueryTransactionRESTRequest) returns (QueryTransactionRESTResponse);
+
+  // GetTransactionStatusREST polls for transaction completion status.
+  rpc GetTransactionStatusREST(GetTransactionStatusRESTRequest) returns (GetTransactionStatusRESTResponse);
+
+  // RegisterWebhook registers a tenant webhook for async transaction notifications.
+  rpc RegisterWebhook(RegisterWebhookRequest) returns (RegisterWebhookResponse);
+
+  // ListWebhooks lists registered webhooks for a tenant.
+  rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse);
+}
+
+// ============================================================================
+// OpenAPI Introspection
+// ============================================================================
+
+message GetChaincodeOpenAPIRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+}
+
+message GetChaincodeOpenAPIResponse {
+  oneof result {
+    OpenAPISpec spec = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message OpenAPISpec {
+  string openapi_version = 1;  // "3.0.3"
+  string title = 2;
+  string description = 3;
+  string version = 4;
+  repeated OpenAPIPath paths = 5;
+  repeated OpenAPISchema schemas = 6;
+}
+
+message OpenAPIPath {
+  string path = 1;
+  string method = 2;  // GET, POST
+  string summary = 3;
+  string operation_id = 4;
+  string request_schema_ref = 5;
+  string response_schema_ref = 6;
+  repeated OpenAPIParameter parameters = 7;
+}
+
+message OpenAPIParameter {
+  string name = 1;
+  string in_location = 2;  // path, query, header
+  string type = 3;
+  bool required = 4;
+  string description = 5;
+}
+
+message OpenAPISchema {
+  string name = 1;
+  string json_schema = 2;  // JSON-encoded JSON Schema object
+}
+
+// ============================================================================
+// Transaction Submission via REST
+// ============================================================================
+
+message SubmitTransactionRESTRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  // json_args contains JSON-encoded arguments that the Gateway deserializes
+  // into protobuf bytes before forwarding to the Fabric transaction.
+  repeated string json_args = 5;
+  // Optional webhook URL for async completion notification.
+  string webhook_url = 6;
+  // Optional idempotency key to prevent duplicate submissions.
+  string idempotency_key = 7;
+  // Timeout in seconds for the entire transaction flow.
+  uint32 timeout_seconds = 8;
+}
+
+message SubmitTransactionRESTResponse {
+  oneof result {
+    TransactionAccepted accepted = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TransactionAccepted {
+  string transaction_id = 1;
+  TransactionAcceptStatus status = 2;
+  string webhook_secret = 3;  // HMAC key for webhook signature verification
+  google.protobuf.Timestamp submitted_at = 4;
+  string channel_id = 5;
+  string chaincode_id = 6;
+  string function = 7;
+}
+
+enum TransactionAcceptStatus {
+  TRANSACTION_ACCEPT_STATUS_UNSPECIFIED = 0;
+  TRANSACTION_ACCEPT_STATUS_PENDING = 1;
+  TRANSACTION_ACCEPT_STATUS_ENDORSED = 2;
+  TRANSACTION_ACCEPT_STATUS_COMMITTED = 3;
+}
+
+// ============================================================================
+// Query via REST
+// ============================================================================
+
+message QueryTransactionRESTRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  repeated string json_args = 5;
+  uint32 timeout_seconds = 6;
+}
+
+message QueryTransactionRESTResponse {
+  oneof result {
+    QueryResult result_payload = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message QueryResult {
+  // JSON-encoded response from chaincode.
+  string json_response = 1;
+  string peer_msp_id = 2;
+  uint64 latency_ms = 3;
+  bool cache_hit = 4;
+}
+
+// ============================================================================
+// Transaction Status Polling
+// ============================================================================
+
+message GetTransactionStatusRESTRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string transaction_id = 3;
+}
+
+message GetTransactionStatusRESTResponse {
+  oneof result {
+    RESTTransactionStatusDetail detail = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RESTTransactionStatusDetail {
+  string transaction_id = 1;
+  string status = 2;  // SUBMITTED, ENDORSED, COMMITTED, FAILED, INVALID
+  string validation_code = 3;
+  uint64 block_number = 4;
+  string block_hash = 5;
+  string json_response_payload = 6;
+  google.protobuf.Timestamp committed_at = 7;
+  repeated RESTEndorsementDetail endorsements = 8;
+}
+
+message RESTEndorsementDetail {
+  string peer_msp_id = 1;
+  bool valid = 2;
+  uint64 latency_ms = 3;
+  string response_status = 4;
+}
+
+// ============================================================================
+// Webhook Management
+// ============================================================================
+
+message RegisterWebhookRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string url = 4;
+  repeated string event_types = 5;  // "transaction_committed", "transaction_failed"
+  string secret = 6;  // Provided by tenant; stored as hash
+}
+
+message RegisterWebhookResponse {
+  oneof result {
+    WebhookRegistered registered = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message WebhookRegistered {
+  string webhook_id = 1;
+  string url = 2;
+  string secret_hash = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ListWebhooksRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  bool active_only = 4;
+}
+
+message ListWebhooksResponse {
+  repeated WebhookSubscription webhooks = 1;
+}
+
+message WebhookSubscription {
+  string webhook_id = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string url = 4;
+  repeated string event_types = 5;
+  bool active = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}

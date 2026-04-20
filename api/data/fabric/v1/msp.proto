@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// MSP (Membership Service Provider) Configuration Primitives
+// ============================================================================
+
+// MSPConfig is the top-level MSP configuration used in channel config.
+message MSPConfig {
+  MSPConfigType type = 1;
+  bytes config = 2;
+}
+
+enum MSPConfigType {
+  MSP_CONFIG_TYPE_UNSPECIFIED = 0;
+  MSP_CONFIG_TYPE_FABRIC = 1;
+  MSP_CONFIG_TYPE_IDEMIX = 2;
+}
+
+// FabricMSPConfig is the native Hyperledger Fabric MSP configuration.
+message FabricMSPConfig {
+  string name = 1;
+  repeated bytes root_certs = 2;
+  repeated bytes intermediate_certs = 3;
+  repeated bytes admins = 4;
+  bytes revocation_list = 5;
+  repeated bytes signing_identity = 6;
+  bytes organizational_unit_identifiers = 7;
+  bytes crypto_config = 8;
+  repeated bytes tls_root_certs = 9;
+  repeated bytes tls_intermediate_certs = 10;
+  repeated string fabric_node_ous = 11;
+}
+
+// NodeOUs defines the Organizational Unit roles for peer/orderer/client/admin.
+message NodeOUs {
+  bool enable = 1;
+  OUIdentifier client_ou_identifier = 2;
+  OUIdentifier peer_ou_identifier = 3;
+  OUIdentifier admin_ou_identifier = 4;
+  OUIdentifier orderer_ou_identifier = 5;
+}
+
+// OUIdentifier maps an organizational unit to a certificate.
+message OUIdentifier {
+  string organizational_unit_identifier = 1;
+  bytes certificate = 2;
+}
+
+// FabricCryptoConfig defines the cryptographic parameters for an MSP.
+message FabricCryptoConfig {
+  string signature_hash_family = 1; // "SHA2", "SHA3"
+  string identity_identifier_hash_function = 2; // "SHA256", "SHA384"
+}
+
+// ============================================================================
+// MSP Identity and Signing Identity
+// ============================================================================
+
+// SigningIdentity represents an identity that can sign.
+message SigningIdentity {
+  bytes public_signer = 1;
+  bytes private_signer = 2;
+}
+
+// SerializedIdentity is the wire-format identity used in transaction creators.
+message SerializedIdentity {
+  string mspid = 1;
+  bytes id_bytes = 2;
+}
+
+// ============================================================================
+// MSP Bundle Storage (Platform Extension)
+// ============================================================================
+
+// MSPBundleMetadata tracks the stored MSP configuration for a tenant.
+message MSPBundleMetadata {
+  string id = 1;
+  string msp_id = 2;
+  string tenant_id = 3;
+  bytes config_hash = 4;
+  bytes config_bytes = 5;
+  repeated string root_cert_serials = 6;
+  repeated string intermediate_cert_serials = 7;
+  int32 certificate_count = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string storage_reference = 11; // MinIO/Vault reference
+}
+
+// MSPBundleVersion tracks changes to MSP configuration over time.
+message MSPBundleVersion {
+  string id = 1;
+  string msp_bundle_id = 2;
+  int32 version = 3;
+  bytes config_hash = 4;
+  bytes config_bytes = 5;
+  bytes prev_hash = 6;
+  bytes row_hash = 7;
+  google.protobuf.Timestamp created_at = 8;
+  string created_by = 9;
+}

@@ -1,0 +1,378 @@
+syntax = "proto3";
+
+package control.policy.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/policy/v1;policyv1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/policy/v1/rule.proto";
+import "google/protobuf/timestamp.proto";
+
+service PolicyEngineService {
+  rpc EvaluateTransaction(PolicyEvaluateTransactionRequest) returns (PolicyEvaluateTransactionResponse);
+  rpc EvaluateBatch(BatchEvaluateRequest) returns (BatchEvaluateResponse);
+
+  rpc CreateRule(CreateRuleRequest) returns (CreateRuleResponse);
+  rpc UpdateRule(UpdateRuleRequest) returns (UpdateRuleResponse);
+  rpc DeleteRule(DeleteRuleRequest) returns (DeleteRuleResponse);
+  rpc GetRule(GetRuleRequest) returns (GetRuleResponse);
+  rpc ListRules(ListRulesRequest) returns (ListRulesResponse);
+
+  rpc GetPolicySet(GetPolicySetRequest) returns (GetPolicySetResponse);
+  rpc ActivatePolicySet(ActivatePolicySetRequest) returns (ActivatePolicySetResponse);
+  rpc GetPolicySetHistory(GetPolicySetHistoryRequest) returns (GetPolicySetHistoryResponse);
+
+  rpc GrantException(GrantExceptionRequest) returns (GrantExceptionResponse);
+  rpc RevokeException(RevokeExceptionRequest) returns (RevokeExceptionResponse);
+  rpc ListExceptions(ListExceptionsRequest) returns (ListExceptionsResponse);
+
+  rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse);
+  rpc GetDecision(GetDecisionRequest) returns (GetDecisionResponse);
+
+  rpc ImportSanctionsList(ImportSanctionsListRequest) returns (ImportSanctionsListResponse);
+  rpc SearchSanctionsList(SearchSanctionsListRequest) returns (SearchSanctionsListResponse);
+
+  rpc EmergencyFreeze(EmergencyFreezeRequest) returns (EmergencyFreezeResponse);
+  rpc LiftFreeze(LiftFreezeRequest) returns (LiftFreezeResponse);
+
+  rpc GetMetrics(GetMetricsRequest) returns (GetMetricsResponse);
+}
+
+message PolicyEvaluateTransactionRequest {
+  common.v1.RequestContext context = 1;
+  bytes transaction_envelope = 2;
+  string channel_id = 3;
+  string chaincode_id = 4;
+  string function = 5;
+  repeated bytes args = 6;
+  string tx_id = 7;
+  string creator_msp_id = 8;
+  common.v1.Certificate creator_certificate = 9;
+  bytes read_write_set = 10;
+  map<string, bytes> transient_map = 11;
+  bytes proposal_response_payload = 12;
+  repeated PolicyEndorsementDetail endorsements = 13;
+  string creator_ou = 14;
+  string creator_department = 15;
+  map<string, string> creator_attributes = 16;
+}
+
+message PolicyEvaluateTransactionResponse {
+  oneof result {
+    PolicyEvaluateSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message PolicyEvaluateSuccess {
+  DecisionResult decision = 1;
+  string violated_rule_id = 2;
+  string violation_code = 3;
+  string justification = 4;
+  int64 latency_micros = 5;
+  bool cache_hit = 6;
+}
+
+message BatchEvaluateRequest {
+  common.v1.RequestContext context = 1;
+  repeated PolicyEvaluateTransactionRequest transactions = 2;
+}
+
+message BatchEvaluateResponse {
+  oneof result {
+    BatchEvaluateSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BatchEvaluateSuccess {
+  repeated PolicyEvaluateSuccess results = 1;
+  int64 total_latency_micros = 2;
+}
+
+message CreateRuleRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  RuleType rule_type = 3;
+  string name = 4;
+  string description = 5;
+  int32 priority = 6;
+  RuleConfiguration configuration = 7;
+}
+
+message CreateRuleResponse {
+  oneof result {
+    PolicyRule rule = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message UpdateRuleRequest {
+  common.v1.RequestContext context = 1;
+  string rule_id = 2;
+  string name = 3;
+  string description = 4;
+  int32 priority = 5;
+  RuleConfiguration configuration = 6;
+  bool active = 7;
+}
+
+message UpdateRuleResponse {
+  oneof result {
+    PolicyRule rule = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message DeleteRuleRequest {
+  common.v1.RequestContext context = 1;
+  string rule_id = 2;
+}
+
+message DeleteRuleResponse {
+  oneof result {
+    DeleteRuleSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message DeleteRuleSuccess {
+  string rule_id = 1;
+  google.protobuf.Timestamp deleted_at = 2;
+}
+
+message GetRuleRequest {
+  common.v1.RequestContext context = 1;
+  string rule_id = 2;
+}
+
+message GetRuleResponse {
+  oneof result {
+    PolicyRule rule = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListRulesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  RuleType filter_type = 3;
+  bool filter_active_only = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListRulesResponse {
+  repeated PolicyRule rules = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetPolicySetRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+}
+
+message GetPolicySetResponse {
+  oneof result {
+    PolicySet policy_set = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ActivatePolicySetRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  int64 version = 3;
+  bytes activation_signature = 4;
+}
+
+message ActivatePolicySetResponse {
+  oneof result {
+    PolicySet policy_set = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetPolicySetHistoryRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message GetPolicySetHistoryResponse {
+  repeated PolicySet policy_sets = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GrantExceptionRequest {
+  common.v1.RequestContext context = 1;
+  string rule_id = 2;
+  string tenant_id = 3;
+  string justification = 4;
+  int32 duration_hours = 5;
+  bytes authorization_signature = 6;
+}
+
+message GrantExceptionResponse {
+  oneof result {
+    ExceptionGrant grant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RevokeExceptionRequest {
+  common.v1.RequestContext context = 1;
+  string grant_id = 2;
+  string reason = 3;
+}
+
+message RevokeExceptionResponse {
+  oneof result {
+    RevokeExceptionSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RevokeExceptionSuccess {
+  string grant_id = 1;
+  google.protobuf.Timestamp revoked_at = 2;
+}
+
+message ListExceptionsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string rule_id = 3;
+  bool active_only = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListExceptionsResponse {
+  repeated ExceptionGrant grants = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ListDecisionsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  DecisionResult filter_decision = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListDecisionsResponse {
+  repeated Decision decisions = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetDecisionRequest {
+  common.v1.RequestContext context = 1;
+  string decision_id = 2;
+}
+
+message GetDecisionResponse {
+  oneof result {
+    Decision decision = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ImportSanctionsListRequest {
+  common.v1.RequestContext context = 1;
+  string list_source = 2;
+  string list_version = 3;
+  bytes list_data = 4;
+  string format = 5;
+}
+
+message ImportSanctionsListResponse {
+  oneof result {
+    ImportSanctionsListSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ImportSanctionsListSuccess {
+  string import_id = 1;
+  uint64 entries_imported = 2;
+  uint64 entries_updated = 3;
+  uint64 entries_deactivated = 4;
+}
+
+message SearchSanctionsListRequest {
+  common.v1.RequestContext context = 1;
+  string identifier = 2;
+  string list_source = 3;
+  uint32 min_confidence = 4;
+}
+
+message SearchSanctionsListResponse {
+  repeated SanctionsListEntry matches = 1;
+}
+
+message EmergencyFreezeRequest {
+  common.v1.RequestContext context = 1;
+  string scope = 2;
+  string scope_id = 3;
+  string reason = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  bytes authorization_signature = 6;
+}
+
+message EmergencyFreezeResponse {
+  oneof result {
+    EmergencyFreezeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EmergencyFreezeSuccess {
+  string freeze_id = 1;
+  google.protobuf.Timestamp effective_at = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message LiftFreezeRequest {
+  common.v1.RequestContext context = 1;
+  string freeze_id = 2;
+  string reason = 3;
+  bytes authorization_signature = 4;
+}
+
+message LiftFreezeResponse {
+  oneof result {
+    LiftFreezeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message LiftFreezeSuccess {
+  string freeze_id = 1;
+  google.protobuf.Timestamp lifted_at = 2;
+}
+
+message GetMetricsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+}
+
+message GetMetricsResponse {
+  uint64 total_evaluations = 1;
+  uint64 allow_count = 2;
+  uint64 deny_count = 3;
+  double avg_latency_micros = 4;
+  double p99_latency_micros = 5;
+  double cache_hit_rate = 6;
+  repeated RuleMetric top_rules = 7;
+}
+
+message RuleMetric {
+  string rule_id = 1;
+  string rule_name = 2;
+  uint64 evaluation_count = 3;
+  uint64 deny_count = 4;
+  double avg_latency_micros = 5;
+}

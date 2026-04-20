@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+package control.tis.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/tis/v1;tisv1";
+
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// Tenant represents a legal or logical entity operating within the BaaS platform.
+message Tenant {
+  string id = 1;
+  string msp_id = 2;
+  string legal_name = 3;
+  common.v1.TenantStatus status = 4;
+  string root_cert = 5;
+  string intermediate_cert = 6;
+
+  // Enterprise identity
+  string registration_number = 7;
+  string tax_id = 8;
+  common.v1.IndustrySector industry = 9;
+  common.v1.LegalFramework legal_framework = 10;
+  PhysicalAddress registered_address = 11;
+
+  // Contacts
+  repeated Contact contacts = 12;
+
+  // Quotas and limits
+  common.v1.ServiceTier tier = 13;
+  common.v1.ResourceQuotas quotas = 14;
+
+  // Lifecycle metadata
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+  string created_by = 17;
+  string updated_by = 18;
+
+  // Suspension tracking
+  string suspension_reason = 19;
+  google.protobuf.Timestamp suspension_expires_at = 20;
+  bytes suspension_authorization = 21;
+
+  // Data retention
+  uint64 data_retention_days = 22;
+  bool two_factor_enforced = 23;
+
+  reserved 24 to 30;
+}
+
+// ============================================================================
+// Quota History
+// ============================================================================
+
+message QuotaHistory {
+  string id = 1;
+  string tenant_id = 2;
+  string resource_type = 3;  // channels, identities, transactions, storage
+  int64 old_limit = 4;
+  int64 new_limit = 5;
+  string changed_by = 6;
+  string change_reason = 7;
+  google.protobuf.Timestamp changed_at = 8;
+}
+
+// ============================================================================
+// Tier Definitions
+// ============================================================================
+
+message TierDefinition {
+  string id = 1;
+  string tier_name = 2;
+  int32 max_channels = 3;
+  int32 max_identities = 4;
+  int32 max_transactions_per_hour = 5;
+  int64 max_storage_bytes = 6;
+  int32 max_oracle_sources = 7;
+  bool custom_pricing = 8;
+  bool dedicated_support = 9;
+  bool sso_enabled = 10;
+  bool hsm_required = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message PhysicalAddress {
+  string street = 1;
+  string city = 2;
+  string province = 3;
+  string postal_code = 4;
+  string country = 5;
+}
+
+message Contact {
+  ContactType type = 1;
+  string name = 2;
+  string email = 3;
+  string phone = 4;
+  bool verified = 5;
+}
+
+enum ContactType {
+  CONTACT_TYPE_UNSPECIFIED = 0;
+  CONTACT_TYPE_BILLING = 1;
+  CONTACT_TYPE_TECHNICAL = 2;
+  CONTACT_TYPE_SECURITY = 3;
+  CONTACT_TYPE_LEGAL = 4;
+  CONTACT_TYPE_COMPLIANCE = 5;
+}
+
+// TenantRecord is the persistent, versioned record with cryptographic chain.
+message TenantRecord {
+  string id = 1;
+  string msp_id = 2;
+  string legal_name = 3;
+  common.v1.TenantStatus status = 4;
+  string root_cert = 5;
+  string intermediate_cert = 6;
+  string registration_number = 7;
+  string tax_id = 8;
+  common.v1.IndustrySector industry = 9;
+  common.v1.LegalFramework legal_framework = 10;
+  common.v1.ServiceTier tier = 11;
+  int32 version = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  string created_by = 15;
+  string updated_by = 16;
+  bytes prev_hash = 17;
+  bytes row_hash = 18;
+}
+
+// CertificateTemplate is defined in ca.proto
+
+// HsmKeyMetadata tracks HSM-backed keys without exposing material.
+message HsmKeyMetadata {
+  string id = 1;
+  string tenant_id = 2;
+  string key_type = 3;
+  string hsm_serial = 4;
+  int32 hsm_slot = 5;
+  string key_label = 6;
+  bytes public_key_hash = 7;
+  string vault_path = 8;
+  int32 threshold_shares = 9;
+  int32 total_shares = 10;
+  google.protobuf.Timestamp activated_at = 11;
+  google.protobuf.Timestamp last_rotated_at = 12;
+}

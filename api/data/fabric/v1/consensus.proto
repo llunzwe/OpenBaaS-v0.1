@@ -1,0 +1,169 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+import "data/fabric/v1/config.proto";
+
+// ============================================================================
+// Consensus Configuration Types
+// ============================================================================
+// These types model consensus configurations beyond etcdraft,
+// including SmartBFT (Byzantine Fault Tolerant) and consensus
+// migration workflows.
+// ============================================================================
+
+// SmartBFTConfiguration configures the SmartBFT consensus plugin.
+// SmartBFT is a BFT consensus algorithm suitable for sovereign
+// platforms where Byzantine failures must be tolerated.
+message SmartBFTConfiguration {
+  // Request batch timeout in milliseconds.
+  int64 request_batch_max_interval_ms = 1;
+
+  // Incoming message buffer size.
+  int64 incoming_message_buffer_size = 2;
+
+  // Request pool size.
+  int64 request_pool_size = 3;
+
+  // Rotation when N/2+1 nodes agree on view change.
+  bool rotation = 4;
+
+  // Leader rotation interval in milliseconds.
+  int64 rotation_interval_ms = 5;
+
+  // Request forward timeout in milliseconds.
+  int64 request_forward_timeout_ms = 6;
+
+  // Request complain timeout in milliseconds.
+  int64 request_complain_timeout_ms = 7;
+
+  // Request auto-remove timeout in milliseconds.
+  int64 request_auto_remove_timeout_ms = 8;
+
+  // View change timeout in milliseconds.
+  int64 view_change_timeout_ms = 9;
+
+  // Leader heartbeat timeout in milliseconds.
+  int64 leader_heartbeat_timeout_ms = 10;
+
+  // Collect timeout in milliseconds.
+  int64 collect_timeout_ms = 11;
+
+  // Nodes in the BFT cluster.
+  repeated BFTNode nodes = 12;
+}
+
+// BFTNode represents a single node in a SmartBFT cluster.
+message BFTNode {
+  // Node ID (must be unique within the cluster).
+  uint64 node_id = 1;
+
+  // Host address.
+  string host = 2;
+
+  // Port.
+  int32 port = 3;
+
+  // MSP ID.
+  string msp_id = 4;
+
+  // Whether this node is currently the leader.
+  bool is_leader = 5;
+
+  // The node's certificate (PEM).
+  string certificate_pem = 6;
+}
+
+// BFTOptions provides runtime options for BFT consensus.
+message BFTOptions {
+  // Whether to verify certificates strictly.
+  bool strict_certificate_verification = 1;
+
+  // Maximum block size in bytes.
+  int64 max_block_size = 2;
+
+  // Whether to batch requests.
+  bool batch_requests = 3;
+
+  // Batch size limit.
+  int32 batch_size_limit = 4;
+}
+
+// BFTConsensusType enumerates BFT-specific consensus states.
+// For general consensus algorithm selection, use data.fabric.v1.ConsensusType
+// from config.proto.
+enum BFTConsensusType {
+  BFT_CONSENSUS_TYPE_UNSPECIFIED = 0;
+  BFT_CONSENSUS_TYPE_SMARTBFT = 1;
+}
+
+// ConsensusMigration describes a planned migration from one consensus
+// algorithm to another (e.g., etcdraft → SmartBFT).
+message ConsensusMigration {
+  // Migration ID.
+  string migration_id = 1;
+
+  // Channel ID.
+  string channel_id = 2;
+
+  // Source consensus type.
+  data.fabric.v1.ConsensusType from_consensus = 3;
+
+  // Target consensus type.
+  data.fabric.v1.ConsensusType to_consensus = 4;
+
+  // Current status.
+  ConsensusMigrationStatus status = 5;
+
+  // Step-by-step progress.
+  repeated MigrationStep steps = 6;
+
+  // When the migration was initiated.
+  google.protobuf.Timestamp initiated_at = 7;
+
+  // When the migration completed (or failed).
+  google.protobuf.Timestamp completed_at = 8;
+}
+
+enum ConsensusMigrationStatus {
+  CONSENSUS_MIGRATION_STATUS_UNSPECIFIED = 0;
+  CONSENSUS_MIGRATION_STATUS_PENDING = 1;
+  CONSENSUS_MIGRATION_STATUS_IN_PROGRESS = 2;
+  CONSENSUS_MIGRATION_STATUS_VALIDATING = 3;
+  CONSENSUS_MIGRATION_STATUS_CUT_OVER = 4;
+  CONSENSUS_MIGRATION_STATUS_COMPLETED = 5;
+  CONSENSUS_MIGRATION_STATUS_FAILED = 6;
+  CONSENSUS_MIGRATION_STATUS_ROLLED_BACK = 7;
+}
+
+message MigrationStep {
+  // Step number.
+  int32 step_number = 1;
+
+  // Description.
+  string description = 2;
+
+  // Status.
+  MigrationStepStatus status = 3;
+
+  // Error message if failed.
+  string error_message = 4;
+
+  // When this step started.
+  google.protobuf.Timestamp started_at = 5;
+
+  // When this step completed.
+  google.protobuf.Timestamp completed_at = 6;
+}
+
+enum MigrationStepStatus {
+  MIGRATION_STEP_STATUS_UNSPECIFIED = 0;
+  MIGRATION_STEP_STATUS_PENDING = 1;
+  MIGRATION_STEP_STATUS_IN_PROGRESS = 2;
+  MIGRATION_STEP_STATUS_COMPLETED = 3;
+  MIGRATION_STEP_STATUS_FAILED = 4;
+  MIGRATION_STEP_STATUS_SKIPPED = 5;
+}

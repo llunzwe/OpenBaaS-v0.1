@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Chaincode Execution Trace (expanded from original)
+// ============================================================================
+
+message ChaincodeExecutionTrace {
+  string transaction_id = 1;
+  string chaincode_id = 2;
+  string function = 3;
+  repeated ChaincodeResponse responses = 4;
+  bytes read_write_set_hash = 5;
+  repeated PeerExecutionTiming timings = 6;
+  google.protobuf.Timestamp executed_at = 7;
+  uint64 gas_consumed = 8;
+  map<string, uint64> gas_breakdown = 9;
+}
+
+message ChaincodeResponse {
+  string peer_msp_id = 1;
+  string peer_endpoint = 2;
+  bytes payload = 3;
+  bytes read_write_set = 4;
+  bool determinism_mismatch = 5;
+  int32 status = 6;
+  string message = 7;
+}
+
+message PeerExecutionTiming {
+  string peer_msp_id = 1;
+  uint64 elapsed_micros = 2;
+  uint64 chaincode_elapsed_micros = 3;
+  uint64 endorsement_micros = 4;
+  uint64 simulation_micros = 5;
+}
+
+// ============================================================================
+// Chaincode Metadata (expanded)
+// ============================================================================
+
+message ChaincodeMetadata {
+  string name = 1;
+  string version = 2;
+  int64 sequence = 3;
+  string package_id = 4;
+  ChaincodeLanguage language = 5;
+  bool init_required = 6;
+  bytes package_hash = 7;
+  map<string, bool> approvals = 8;
+  string endorsement_policy = 9;
+  repeated CollectionConfig collections = 10;
+  google.protobuf.Timestamp committed_at = 11;
+  string committed_block = 12;
+  bytes validation_parameter = 13;
+}
+
+enum ChaincodeLanguage {
+  CHAINCODE_LANGUAGE_UNSPECIFIED = 0;
+  CHAINCODE_LANGUAGE_GO = 1;
+  CHAINCODE_LANGUAGE_JAVA = 2;
+  CHAINCODE_LANGUAGE_JAVASCRIPT = 3;
+  CHAINCODE_LANGUAGE_TYPESCRIPT = 4;
+}
+
+// ============================================================================
+// Chaincode Definition (Fabric 2.x Lifecycle)
+// ============================================================================
+
+message ChaincodeDefinition {
+  string name = 1;
+  int64 sequence = 2;
+  string version = 3;
+  bytes endorsement_policy = 4;
+  CollectionConfigPackage collections = 5;
+  bool init_required = 6;
+  bytes validation_parameter = 7;
+}
+
+message CollectionConfigPackage {
+  repeated StaticCollectionConfig configs = 1;
+}
+
+message CollectionConfig {
+  string name = 1;
+  string policy = 2;
+  int32 required_peer_count = 3;
+  int32 maximum_peer_count = 4;
+  int32 block_to_live = 5;
+  bool member_only_read = 6;
+  bool member_only_write = 7;
+}
+
+message StaticCollectionConfig {
+  string name = 1;
+  string member_org_policy = 2;
+  int32 required_peer_count = 3;
+  int32 maximum_peer_count = 4;
+  int64 block_to_live = 5;
+  bool member_only_read = 6;
+  bool member_only_write = 7;
+  bytes endorsement_policy = 8;
+  bool disable_key_hashed = 9;
+}
+
+// ============================================================================
+// Chaincode Source and Package
+// ============================================================================
+
+message ChaincodeSource {
+  oneof type {
+    LocalPackage local_package = 1;
+    RemotePackage remote_package = 2;
+  }
+}
+
+message LocalPackage {
+  bytes package_bytes = 1;
+}
+
+message RemotePackage {
+  string registry = 1;
+  string repository = 2;
+  string tag = 3;
+  bytes digest = 4;
+}
+
+message ChaincodePackage {
+  string package_id = 1;
+  string label = 2;
+  bytes hash = 3;
+  uint64 size = 4;
+  ChaincodeLanguage language = 5;
+  bytes package_bytes = 6;
+}
+
+// ============================================================================
+// Chaincode Lifecycle Check Commit Readiness
+// ============================================================================
+
+message CheckCommitReadinessRequest {
+  string channel_id = 1;
+  string chaincode_name = 2;
+  ChaincodeDefinition definition = 3;
+}
+
+message CheckCommitReadinessResponse {
+  map<string, bool> approvals = 1; // msp_id -> approved
+}
+
+// ============================================================================
+// Chaincode Lifecycle Query Committed
+// ============================================================================
+
+message QueryCommittedChaincodeRequest {
+  string channel_id = 1;
+  string chaincode_name = 2;
+}
+
+message QueryCommittedChaincodeResponse {
+  ChaincodeDefinition definition = 1;
+}
+
+message QueryCommittedChaincodesRequest {
+  string channel_id = 1;
+}
+
+message QueryCommittedChaincodesResponse {
+  repeated ChaincodeDefinition definitions = 1;
+}
+
+// ============================================================================
+// Chaincode Lifecycle Query Installed
+// ============================================================================
+
+// QueryInstalledChaincodeRequest/Response and QueryInstalledChaincodesRequest/Response
+// are defined in query.proto
+
+// ============================================================================
+// Chaincode Build (External Builders)
+// ============================================================================
+
+message BuildChaincodeRequest {
+  string package_id = 1;
+  bytes package_bytes = 2;
+  ChaincodeLanguage language = 3;
+  string build_id = 4;
+}
+
+message BuildChaincodeResponse {
+  bool success = 1;
+  bytes build_output = 2;
+  string error_message = 3;
+  string build_id = 4;
+}
+
+// ============================================================================
+// Chaincode Execution Metrics (expanded)
+// ============================================================================
+
+message ChaincodeExecutionMetrics {
+  string chaincode_id = 1;
+  string channel_id = 2;
+  google.protobuf.Timestamp window_start = 3;
+  google.protobuf.Timestamp window_end = 4;
+  uint64 invocation_count = 5;
+  uint64 success_count = 6;
+  uint64 error_count = 7;
+  uint64 invalid_count = 8;
+  uint64 total_gas_consumed = 9;
+  uint64 total_payload_bytes = 10;
+  double avg_latency_ms = 11;
+  double p99_latency_ms = 12;
+  map<string, uint64> error_code_histogram = 13;
+  map<string, uint64> function_histogram = 14;
+  uint64 total_read_set_keys = 15;
+  uint64 total_write_set_keys = 16;
+  uint64 total_delete_set_keys = 17;
+}

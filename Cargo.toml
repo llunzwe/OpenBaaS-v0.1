@@ -1,0 +1,34 @@
+[workspace]
+members = [
+    "services/policy-engine",
+    "services/oracle-gateway",
+    "shared/rust",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Sovereign BaaS Kernel Team"]
+license = "Proprietary"
+
+[workspace.dependencies]
+tokio = { version = "1.37", features = ["full"] }
+tonic = { version = "0.14", features = ["tls-ring", "transport"] }
+prost = "0.14"
+serde = { version = "1.0", features = ["derive"] }
+sqlx = { version = "0.7", features = ["runtime-tokio", "postgres", "migrate"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+thiserror = "1.0"
+anyhow = "1.0"
+async-trait = "0.1"
+uuid = { version = "1.8", features = ["v4", "v7", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+nats = "0.25"
+
+# Internal crates
+sovereign-shared = { path = "shared/rust" }
+sovereign-gen = { path = "gen/rust" }

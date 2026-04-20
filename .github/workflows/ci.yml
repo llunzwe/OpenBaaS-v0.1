@@ -1,0 +1,336 @@
+name: CI — Sovereign BaaS Kernel
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.22"
+  RUST_VERSION: "1.75"
+  PYTHON_VERSION: "3.12"
+  DATABASE_URL: "postgres://dev:dev@localhost:5434/baas?sslmode=disable"
+  NATS_URL: "nats://localhost:4222"
+
+jobs:
+  # ============================================================================
+  # Protobuf Validation
+  # ============================================================================
+  protobuf:
+    name: Protobuf Lint & Breaking Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: bufbuild/buf-action@v1
+        with:
+          version: "1.32.0"
+          lint: true
+          breaking: true
+          against: "https://github.com/${{ github.repository }}.git#branch=main"
+
+      - name: Generate protobuf code
+        run: make proto-generate
+
+      - name: Verify generated code is up-to-date
+        run: |
+          git diff --exit-code gen/ || (
+            echo "::error::Generated protobuf code is out of date. Run 'make proto-generate' and commit the changes."
+            exit 1
+          )
+
+  # ============================================================================
+  # Go Services
+  # ============================================================================
+  go-services:
+    name: Go Services — Build & Test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - tis
+          - api-gateway
+          - bridge
+          - audit-portal
+          - ops-dashboard
+          - oracle-gateway
+          - network-factory
+          - clm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: ${{ runner.os }}-go-
+
+      - name: Build ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: go build ./...
+
+      - name: Test ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: go test -race -count=1 ./...
+
+      - name: go vet ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: go vet ./...
+
+      - name: gofmt ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: |
+          fmt_output=$(gofmt -l .)
+          if [ -n "$fmt_output" ]; then
+            echo "::error::The following files need formatting:"
+            echo "$fmt_output"
+            exit 1
+          fi
+
+  # ============================================================================
+  # Rust Services
+  # ============================================================================
+  rust-services:
+    name: Rust Services — Build & Test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - policy-engine
+          - oracle-gateway
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy, rustfmt
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check formatting
+        working-directory: services/${{ matrix.service }}
+        run: cargo fmt -- --check
+
+      - name: Run clippy
+        working-directory: services/${{ matrix.service }}
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Build ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: cargo build --release
+
+      - name: Test ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: cargo test --release
+
+  # ============================================================================
+  # Python Services
+  # ============================================================================
+  python-services:
+    name: Python Services — Build & Test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - compliance
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          version: "2.3.0"
+
+      - name: Cache Poetry
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pypoetry
+          key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
+
+      - name: Install dependencies
+        working-directory: services/${{ matrix.service }}
+        run: poetry install --with dev
+
+      - name: Run ruff check
+        working-directory: services/${{ matrix.service }}
+        run: poetry run ruff check .
+
+      - name: Run ruff format check
+        working-directory: services/${{ matrix.service }}
+        run: poetry run ruff format --check .
+
+      - name: Run mypy
+        working-directory: services/${{ matrix.service }}
+        run: poetry run mypy src/
+
+      - name: Run pytest
+        working-directory: services/${{ matrix.service }}
+        run: poetry run pytest --cov=src --cov-report=xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: services/${{ matrix.service }}/coverage.xml
+          flags: ${{ matrix.service }}
+
+  # ============================================================================
+  # Security Scanning
+  # ============================================================================
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: [go-services, rust-services, python-services]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Run govulncheck on Go services
+        run: |
+          for svc in tis api-gateway bridge audit-portal ops-dashboard oracle-gateway network-factory clm; do
+            echo "=== Scanning services/$svc ==="
+            (cd services/$svc && govulncheck ./...) || true
+          done
+
+      - name: Run cargo audit on Rust services
+        run: |
+          cargo install cargo-audit
+          for svc in policy-engine oracle-gateway; do
+            echo "=== Auditing services/$svc ==="
+            (cd services/$svc && cargo audit) || true
+          done
+
+      - name: Run bandit on Python services
+        run: |
+          pip install bandit
+          for svc in compliance; do
+            echo "=== Scanning services/$svc ==="
+            bandit -r services/$svc/src/ || true
+          done
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          ignore-unfixed: true
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH"
+
+      - name: Upload Trivy results
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: "trivy-results.sarif"
+
+  # ============================================================================
+  # Integration Tests
+  # ============================================================================
+  integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: baas
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5434:5432
+      nats:
+        image: nats:2-alpine
+        ports:
+          - 4222:4222
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Install golang-migrate
+        run: |
+          curl -L https://github.com/golang-migrate/migrate/releases/download/v4.17.0/migrate.linux-amd64.tar.gz | tar xvz
+          sudo mv migrate /usr/local/bin/
+
+      - name: Run migrations
+        run: make migrate-all-up
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL }}
+
+      - name: Run TIS integration tests
+        working-directory: services/tis
+        run: go test -count=1 -v ./internal/adapters/postgresql/...
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL }}
+          INTEGRATION: "1"
+
+  # ============================================================================
+  # Root Makefile Verification
+  # ============================================================================
+  root-makefile:
+    name: Root Makefile Targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - name: Verify make help works
+        run: make help
+
+      - name: Verify proto-generate dependencies
+        run: |
+          which buf || echo "buf not installed (expected in CI)"

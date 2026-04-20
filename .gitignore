@@ -1,0 +1,43 @@
+# Build artifacts
+bin/
+dist/
+target/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+# Generated code (keep protobuf definitions in api/, generated code in gen/)
+gen/go/**/ *.pb.go
+gen/rust/**/ *.rs
+gen/python/**/ *_pb2.py
+gen/python/**/ *_pb2_grpc.py
+gen/python/**/ *_pb2.pyi
+
+# Keep generated code in gen/ but ignore build artifacts
+gen/go/**/go.mod
+gen/go/**/go.sum
+
+# Environment
+.env
+.env.local
+*.pem
+*.key
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+coverage.out
+coverage.html
+*.profraw

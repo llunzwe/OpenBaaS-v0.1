@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package control.tis.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/tis/v1;tisv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/types.proto";
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+
+// ============================================================================
+// Key Rotation & HSM Ceremony Types
+// ============================================================================
+// Enterprise X.509 certificate lifecycle requires automated key rotation
+// with threshold cryptography ceremonies. These types model rotation
+// policies, ceremonies, and audit events.
+// ============================================================================
+
+// RotationPolicy defines when and how keys are automatically rotated.
+message RotationPolicy {
+  // Unique policy ID.
+  string id = 1;
+
+  // Tenant ID (empty for platform-wide policy).
+  string tenant_id = 2;
+
+  // Human-readable name.
+  string name = 3;
+
+  // Target entity type: TENANT_CA, INTERMEDIATE_CA, IDENTITY, SERVICE_PRINCIPAL.
+  string target_type = 4;
+
+  // Target entity ID (optional; if empty, applies to all entities of target_type).
+  string target_id = 5;
+
+  // Rotation trigger: days before expiry to initiate rotation.
+  int32 trigger_before_expiry_days = 6;
+
+  // Maximum key lifetime in days (overrides certificate validity).
+  int32 max_key_lifetime_days = 7;
+
+  // Whether rotation is automatic or requires manual approval.
+  bool auto_rotate = 8;
+
+  // Number of approvals required for manual rotation (four-eyes principle).
+  int32 required_approvals = 9;
+
+  // Whether to perform rotation during a maintenance window.
+  bool maintenance_window_only = 10;
+
+  // Maintenance window: allowed hours (UTC, 0-23).
+  repeated int32 maintenance_hours = 11;
+
+  // Notification channels before rotation.
+  repeated string notify_channels = 12;
+
+  // Whether the policy is active.
+  bool active = 13;
+
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// RotateKeyRequest initiates a key rotation operation.
+message RotateKeyRequest {
+  common.v1.RequestContext context = 1;
+
+  // Target entity ID.
+  string target_id = 2;
+
+  // Target entity type.
+  string target_type = 3;
+
+  // Optional: specific key algorithm for the new key.
+  common.v1.KeyAlgorithm key_algorithm = 4;
+
+  // Whether to force rotation even if not yet due.
+  bool force = 5;
+
+  // Justification for the rotation (required for audit).
+  string justification = 6;
+}
+
+// RotateKeyResponse returns the rotation operation result.
+message RotateKeyResponse {
+  oneof result {
+    RotateKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RotateKeySuccess {
+  // Rotation operation ID.
+  string rotation_id = 1;
+
+  // Status.
+  RotationStatus status = 2;
+
+  // New certificate (if rotation completed immediately).
+  common.v1.Certificate new_certificate = 3;
+
+  // Estimated completion time (if ceremony is required).
+  google.protobuf.Timestamp estimated_completion = 4;
+}
+
+enum RotationStatus {
+  ROTATION_STATUS_UNSPECIFIED = 0;
+  ROTATION_STATUS_PENDING_APPROVAL = 1;
+  ROTATION_STATUS_APPROVED = 2;
+  ROTATION_STATUS_CEREMONY_IN_PROGRESS = 3;
+  ROTATION_STATUS_COMPLETED = 4;
+  ROTATION_STATUS_FAILED = 5;
+  ROTATION_STATUS_ROLLED_BACK = 6;
+}
+
+// KeyCeremony models an HSM threshold cryptography ceremony.
+message KeyCeremony {
+  // Ceremony ID.
+  string ceremony_id = 1;
+
+  // Tenant ID.
+  string tenant_id = 2;
+
+  // Ceremony type: GENERATION, ROTATION, REVOCATION, RECOVERY.
+  string ceremony_type = 3;
+
+  // Target key ID or certificate serial.
+  string target_key_id = 4;
+
+  // Threshold scheme: e.g., "2-of-3".
+  string threshold_scheme = 5;
+
+  // Participants in the ceremony (HSM operator SPIFFE IDs).
+  repeated CeremonyParticipant participants = 6;
+
+  // Current status.
+  CeremonyStatus status = 7;
+
+  // Step-by-step progress.
+  repeated CeremonyStep steps = 8;
+
+  // Started at.
+  google.protobuf.Timestamp started_at = 9;
+
+  // Completed at.
+  google.protobuf.Timestamp completed_at = 10;
+
+  // Audit hash of the ceremony transcript.
+  bytes ceremony_hash = 11;
+}
+
+enum CeremonyStatus {
+  CEREMONY_STATUS_UNSPECIFIED = 0;
+  CEREMONY_STATUS_SCHEDULED = 1;
+  CEREMONY_STATUS_PARTICIPANTS_CONFIRMED = 2;
+  CEREMONY_STATUS_IN_PROGRESS = 3;
+  CEREMONY_STATUS_THRESHOLD_REACHED = 4;
+  CEREMONY_STATUS_COMPLETED = 5;
+  CEREMONY_STATUS_FAILED = 6;
+  CEREMONY_STATUS_ABORTED = 7;
+}
+
+message CeremonyParticipant {
+  // SPIFFE ID of the HSM operator.
+  string spiffe_id = 1;
+
+  // Operator name.
+  string name = 2;
+
+  // Whether this operator has confirmed participation.
+  bool confirmed = 3;
+
+  // Whether this operator has submitted their share.
+  bool share_submitted = 4;
+
+  // Timestamp of share submission.
+  google.protobuf.Timestamp share_submitted_at = 5;
+}
+
+message CeremonyStep {
+  // Step number.
+  int32 step_number = 1;
+
+  // Description.
+  string description = 2;
+
+  // Status.
+  CeremonyStepStatus status = 3;
+
+  // Timestamp.
+  google.protobuf.Timestamp timestamp = 4;
+}
+
+enum CeremonyStepStatus {
+  CEREMONY_STEP_STATUS_UNSPECIFIED = 0;
+  CEREMONY_STEP_STATUS_PENDING = 1;
+  CEREMONY_STEP_STATUS_IN_PROGRESS = 2;
+  CEREMONY_STEP_STATUS_COMPLETED = 3;
+  CEREMONY_STEP_STATUS_FAILED = 4;
+}

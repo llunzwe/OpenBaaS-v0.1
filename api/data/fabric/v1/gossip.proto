@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Fabric Gossip Protocol Types
+// ============================================================================
+// These types model the gossip protocol used by Fabric peers for
+// membership, state transfer, and private data dissemination.
+// They are used by the Compliance Engine and operational dashboards
+// to debug network health.
+// ============================================================================
+
+// GossipMessage is the top-level envelope for all gossip messages.
+message GossipMessage {
+  // Nonce to prevent replay attacks.
+  bytes nonce = 1;
+
+  // The actual gossip payload.
+  oneof content {
+    AliveMessage alive_msg = 2;
+    MembershipResult membership_msg = 3;
+    DataMessage data_msg = 4;
+    StateInfo state_info = 5;
+    StateSnapshot state_snapshot = 6;
+    PrivateDataMessage private_data_msg = 7;
+  }
+
+  // Signature over the message content.
+  bytes signature = 8;
+
+  // MSP ID of the sender.
+  string msp_id = 9;
+}
+
+// AliveMessage is sent periodically to maintain membership.
+message AliveMessage {
+  // Peer endpoint (host:port).
+  string endpoint = 10;
+
+  // Timestamp of the heartbeat.
+  google.protobuf.Timestamp timestamp = 11;
+
+  // Ledger height at the time of the heartbeat.
+  int64 ledger_height = 12;
+}
+
+// MembershipResult contains the membership view of a peer.
+message MembershipResult {
+  // Known alive peers.
+  repeated PeerEndpoint alive_peers = 13;
+
+  // Known dead peers.
+  repeated PeerEndpoint dead_peers = 14;
+}
+
+// PeerEndpoint identifies a peer in the gossip network.
+message PeerEndpoint {
+  string host = 15;
+  int32 port = 16;
+  string msp_id = 17;
+  bytes pki_id = 18;
+}
+
+// DataMessage carries block or transaction data during state transfer.
+message DataMessage {
+  // The payload type.
+  DataPayloadType payload_type = 19;
+
+  // Serialized payload (e.g., a block or transaction).
+  bytes payload = 20;
+
+  // Sequence number for ordered delivery.
+  uint64 sequence = 21;
+
+  // Channel ID.
+  string channel_id = 22;
+}
+
+enum DataPayloadType {
+  DATA_PAYLOAD_TYPE_UNSPECIFIED = 0;
+  DATA_PAYLOAD_TYPE_BLOCK = 1;
+  DATA_PAYLOAD_TYPE_TRANSACTION = 2;
+  DATA_PAYLOAD_TYPE_PRIVATE_DATA = 3;
+}
+
+// StateInfo advertises a peer's state to other peers.
+message StateInfo {
+  // Peer endpoint.
+  string endpoint = 23;
+
+  // Channel ID.
+  string channel_id = 24;
+
+  // Ledger height.
+  int64 ledger_height = 25;
+
+  // Whether the peer has left the channel.
+  bool left_channel = 26;
+
+  // Timestamp of the state info.
+  google.protobuf.Timestamp timestamp = 27;
+}
+
+// StateSnapshot is used during peer bootstrap to request a snapshot
+// of the current state from another peer.
+message StateSnapshot {
+  // The channel ID.
+  string channel_id = 28;
+
+  // The starting block number for the snapshot.
+  uint64 start_block = 29;
+
+  // The ending block number for the snapshot.
+  uint64 end_block = 30;
+
+  // Checksum of the snapshot data.
+  bytes checksum = 31;
+}
+
+// PrivateDataMessage carries private data read/write sets.
+message PrivateDataMessage {
+  // Channel ID.
+  string channel_id = 32;
+
+  // Collection name.
+  string collection_name = 33;
+
+  // The private data payload.
+  bytes private_rwset = 34;
+
+  // Transaction ID that owns this private data.
+  string transaction_id = 35;
+
+  // Block number where this private data was committed.
+  uint64 block_number = 36;
+}

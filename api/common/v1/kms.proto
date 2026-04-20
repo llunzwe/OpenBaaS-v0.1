@@ -1,0 +1,347 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+
+// ============================================================================
+// Key Management Service (KMS)
+// ============================================================================
+// Enterprise-grade envelope encryption with hierarchical key management.
+// Supports tenant-scoped DEK/KEK separation, automatic rotation,
+// and integration with HashiCorp Vault and cloud HSMs.
+// ============================================================================
+
+service KMSService {
+  // GenerateDataKey creates a new data encryption key (DEK), encrypted under
+  // the specified key encryption key (KEK).
+  rpc GenerateDataKey(GenerateDataKeyRequest) returns (GenerateDataKeyResponse);
+
+  // GenerateDataKeyWithoutPlaintext returns only the encrypted DEK.
+  rpc GenerateDataKeyWithoutPlaintext(GenerateDataKeyWithoutPlaintextRequest) returns (GenerateDataKeyWithoutPlaintextResponse);
+
+  // Encrypt encrypts plaintext using the specified key.
+  rpc Encrypt(EncryptRequest) returns (EncryptResponse);
+
+  // Decrypt decrypts ciphertext using the specified key.
+  rpc Decrypt(DecryptRequest) returns (DecryptResponse);
+
+  // ReEncrypt decrypts with one key and re-encrypts with another.
+  rpc ReEncrypt(ReEncryptRequest) returns (ReEncryptResponse);
+
+  // CreateKey creates a new KMS key (KEK).
+  rpc CreateKey(CreateKeyRequest) returns (CreateKeyResponse);
+
+  // GetKey retrieves metadata for a KMS key.
+  rpc GetKey(GetKeyRequest) returns (GetKeyResponse);
+
+  // ListKeys lists KMS keys for a tenant.
+  rpc ListKeys(ListKeysRequest) returns (ListKeysResponse);
+
+  // EnableKey enables a disabled key.
+  rpc EnableKey(EnableKeyRequest) returns (EnableKeyResponse);
+
+  // DisableKey disables a key (decryption still allowed).
+  rpc DisableKey(DisableKeyRequest) returns (DisableKeyResponse);
+
+  // ScheduleKeyDeletion schedules a key for deletion.
+  rpc ScheduleKeyDeletion(ScheduleKeyDeletionRequest) returns (ScheduleKeyDeletionResponse);
+
+  // CancelKeyDeletion cancels a scheduled deletion.
+  rpc CancelKeyDeletion(CancelKeyDeletionRequest) returns (CancelKeyDeletionResponse);
+
+  // RotateKeyOnDemand performs an immediate key rotation.
+  rpc RotateKeyOnDemand(RotateKeyOnDemandRequest) returns (RotateKeyOnDemandResponse);
+
+  // GetKeyRotationPolicy retrieves the rotation policy for a key.
+  rpc GetKeyRotationPolicy(GetKeyRotationPolicyRequest) returns (GetKeyRotationPolicyResponse);
+
+  // PutKeyRotationPolicy sets the rotation policy for a key.
+  rpc PutKeyRotationPolicy(PutKeyRotationPolicyRequest) returns (PutKeyRotationPolicyResponse);
+}
+
+message GenerateDataKeyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  bytes encryption_context = 4;
+  int32 key_spec = 5; // 256, 384, 512 bits
+}
+
+message GenerateDataKeyResponse {
+  oneof result {
+    GenerateDataKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GenerateDataKeySuccess {
+  string key_id = 1;
+  bytes plaintext = 2;
+  bytes ciphertext_blob = 3;
+  bytes encryption_context = 4;
+}
+
+message GenerateDataKeyWithoutPlaintextRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  bytes encryption_context = 4;
+  int32 key_spec = 5;
+}
+
+message GenerateDataKeyWithoutPlaintextResponse {
+  oneof result {
+    GenerateDataKeyWithoutPlaintextSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GenerateDataKeyWithoutPlaintextSuccess {
+  string key_id = 1;
+  bytes ciphertext_blob = 2;
+  bytes encryption_context = 3;
+}
+
+message EncryptRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  bytes plaintext = 4;
+  bytes encryption_context = 5;
+}
+
+message EncryptResponse {
+  oneof result {
+    EncryptSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EncryptSuccess {
+  string key_id = 1;
+  bytes ciphertext_blob = 2;
+  bytes encryption_context = 3;
+  string algorithm = 4;
+}
+
+message DecryptRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  bytes ciphertext_blob = 4;
+  bytes encryption_context = 5;
+}
+
+message DecryptResponse {
+  oneof result {
+    DecryptSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message DecryptSuccess {
+  string key_id = 1;
+  bytes plaintext = 2;
+  string algorithm = 3;
+}
+
+message ReEncryptRequest {
+  common.v1.RequestContext context = 1;
+  string source_key_id = 2;
+  string destination_key_id = 3;
+  string tenant_id = 4;
+  bytes ciphertext_blob = 5;
+  bytes source_encryption_context = 6;
+  bytes destination_encryption_context = 7;
+}
+
+message ReEncryptResponse {
+  oneof result {
+    ReEncryptSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ReEncryptSuccess {
+  string key_id = 1;
+  bytes ciphertext_blob = 2;
+  bytes encryption_context = 3;
+}
+
+message CreateKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string description = 3;
+  string key_usage = 4; // ENCRYPT_DECRYPT, SIGN_VERIFY
+  string key_spec = 5;  // AES_256, RSA_4096, ECDSA_P384, etc.
+  string origin = 6;    // AWS_KMS, EXTERNAL, VAULT
+  map<string, string> tags = 7;
+  bool multi_region = 8;
+}
+
+message CreateKeyResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetKeyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message GetKeyResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListKeysRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  Pagination pagination = 3;
+}
+
+message ListKeysResponse {
+  repeated KMSKeyMetadata keys = 1;
+  PaginationResponse pagination = 2;
+}
+
+message EnableKeyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message EnableKeyResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message DisableKeyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message DisableKeyResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ScheduleKeyDeletionRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  int32 pending_window_in_days = 4;
+}
+
+message ScheduleKeyDeletionResponse {
+  oneof result {
+    ScheduleKeyDeletionSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ScheduleKeyDeletionSuccess {
+  string key_id = 1;
+  google.protobuf.Timestamp deletion_date = 2;
+}
+
+message CancelKeyDeletionRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message CancelKeyDeletionResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RotateKeyOnDemandRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message RotateKeyOnDemandResponse {
+  oneof result {
+    KMSKeyMetadata key_metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetKeyRotationPolicyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+}
+
+message GetKeyRotationPolicyResponse {
+  oneof result {
+    KeyRotationPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message PutKeyRotationPolicyRequest {
+  common.v1.RequestContext context = 1;
+  string key_id = 2;
+  string tenant_id = 3;
+  KeyRotationPolicy policy = 4;
+}
+
+message PutKeyRotationPolicyResponse {
+  oneof result {
+    KeyRotationPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// KMS Types
+// ============================================================================
+
+message KMSKeyMetadata {
+  string key_id = 1;
+  string tenant_id = 2;
+  string arn = 3;
+  google.protobuf.Timestamp creation_date = 4;
+  bool enabled = 5;
+  string description = 6;
+  string key_usage = 7;
+  string key_state = 8; // Enabled, Disabled, PendingDeletion, PendingImport
+  string key_spec = 9;
+  string origin = 10;
+  string custom_key_store_id = 11;
+  google.protobuf.Timestamp deletion_date = 12;
+  google.protobuf.Timestamp valid_to = 13;
+  map<string, string> tags = 14;
+  bool multi_region = 15;
+  string multi_region_key_type = 16; // PRIMARY, REPLICA
+  repeated string multi_region_key_ids = 17;
+}
+
+message KeyRotationPolicy {
+  string key_id = 1;
+  bool automatic_key_rotation = 2;
+  int32 rotation_period_in_days = 3;
+  google.protobuf.Timestamp last_rotation_date = 4;
+  google.protobuf.Timestamp next_rotation_date = 5;
+}

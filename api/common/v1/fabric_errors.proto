@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "common/v1/errors.proto";
+
+// ============================================================================
+// Fabric Error Detail
+// ============================================================================
+// FabricErrorDetail extends the platform-standard ErrorDetail with fields
+// specific to Hyperledger Fabric Data Plane interactions.
+//
+// This unifies error handling across the Bridge and all Control Plane services
+// that interact with Fabric peers, orderers, and chaincodes.
+//
+// Migration path from BridgeErrorDetail:
+//   - BridgeErrorDetail.code maps to FabricErrorDetail.fabric_error_code
+//   - BridgeErrorDetail.fabric_validation_code maps to fabric_validation_code
+//   - BridgeErrorDetail.peer_responses maps to peer_responses
+//   - BridgeErrorDetail.fabric_proposal_response maps to proposal_response
+// ============================================================================
+
+message FabricErrorDetail {
+  // Base platform error detail (code, message, target, metadata, retryable).
+  ErrorDetail base = 1;
+
+  // Fabric-specific error code string (e.g., "ENDORSEMENT_POLICY_FAILURE").
+  string fabric_error_code = 2;
+
+  // Fabric validation code as a string (maps to TxValidationCode enum names).
+  string fabric_validation_code = 3;
+
+  // Serialized ProposalResponse bytes from the peer (for debugging).
+  bytes proposal_response = 4;
+
+  // Per-peer response messages keyed by peer endpoint.
+  map<string, string> peer_responses = 5;
+
+  // The transaction ID that failed, if applicable.
+  string transaction_id = 6;
+
+  // The channel ID where the error occurred.
+  string channel_id = 7;
+
+  // The chaincode name involved, if applicable.
+  string chaincode_name = 8;
+
+  // Additional Fabric-specific metadata (e.g., peer MSP IDs, endorsement stats).
+  map<string, string> fabric_metadata = 9;
+}
+
+// FabricErrorCode provides a unified taxonomy for Fabric Data Plane errors.
+// These align with BridgeErrorCode values but are namespaced under the
+// common.v1 package for cross-service consistency.
+enum FabricErrorCode {
+  FABRIC_ERROR_UNSPECIFIED = 0;
+
+  // Identity & TLS (100-199)
+  FABRIC_ERROR_IDENTITY_TRANSLATION_FAILED = 100;
+  FABRIC_ERROR_MTLS_HANDSHAKE_FAILED = 101;
+
+  // Peer errors (200-299)
+  FABRIC_ERROR_PEER_UNREACHABLE = 200;
+  FABRIC_ERROR_PEER_ALREADY_JOINED = 201;
+  FABRIC_ERROR_ENDORSEMENT_POLICY_FAILURE = 202;
+  FABRIC_ERROR_CHAINCODE_EXECUTION_ERROR = 203;
+  FABRIC_ERROR_CHAINCODE_ALREADY_INSTALLED = 204;
+
+  // Orderer errors (300-399)
+  FABRIC_ERROR_ORDERER_UNREACHABLE = 300;
+  FABRIC_ERROR_ORDERER_TIMEOUT = 301;
+  FABRIC_ERROR_QUORUM_UNAVAILABLE = 302;
+
+  // Transaction errors (400-499)
+  FABRIC_ERROR_MVCC_READ_CONFLICT = 400;
+  FABRIC_ERROR_INVALID_CHANNEL = 401;
+  FABRIC_ERROR_CONFIG_UPDATE_INVALID = 402;
+  FABRIC_ERROR_INSUFFICIENT_PRIVILEGES = 403;
+  FABRIC_ERROR_AUDIT_TRANSACTION_FAILED = 404;
+}

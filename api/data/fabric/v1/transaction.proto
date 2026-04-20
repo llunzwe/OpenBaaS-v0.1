@@ -1,0 +1,238 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+import "data/fabric/v1/block.proto";
+
+// ============================================================================
+// Full Transaction Envelope (unchanged from original, expanded)
+// ============================================================================
+
+message FabricTransactionEnvelope {
+  string transaction_id = 1;
+  bytes raw_envelope = 2;
+  bytes envelope_hash = 3;
+  TransactionHeader header = 4;
+  ValidationResult validation = 5;
+  BlockLocation location = 6;
+  uint64 size_bytes = 7;
+  string encryption_key_id = 8;
+  bytes payload = 9;
+}
+
+message TransactionHeader {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string chaincode_function = 3;
+  string creator_msp_id = 4;
+  bytes creator_signature = 5;
+  google.protobuf.Timestamp created_at = 6;
+  bytes nonce = 7;
+  bytes creator_identity = 8;
+}
+
+message ValidationResult {
+  bool valid = 1;
+  string validation_code = 2;
+  repeated Endorsement endorsements = 3;
+}
+
+message Endorsement {
+  string endorser_msp_id = 1;
+  bytes endorser_signature = 2;
+  bytes response_payload = 3;
+  int32 status = 4;
+  string message = 5;
+  bytes endorsement = 6;
+}
+
+message BlockLocation {
+  uint64 block_number = 1;
+  uint32 tx_index = 2;
+  bytes block_hash = 3;
+  google.protobuf.Timestamp committed_at = 4;
+}
+
+// ============================================================================
+// Transaction Search
+// ============================================================================
+
+message FabricTransactionSearchRequest {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string creator_msp_id = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  string tx_id_prefix = 6;
+  uint32 page_size = 7;
+  string page_token = 8;
+}
+
+message FabricTransactionSearchResponse {
+  repeated FabricTransactionEnvelope envelopes = 1;
+  string next_page_token = 2;
+  uint64 total_count = 3;
+}
+
+// ============================================================================
+// Read-Write Set (TxReadWriteSet)
+// This is the core data structure Fabric uses for state simulation and MVCC.
+// ============================================================================
+
+message TxReadWriteSet {
+  string data_model = 1; // "KV"
+  repeated NamespaceReadWriteSet ns_rwset = 2;
+}
+
+message NamespaceReadWriteSet {
+  string namespace = 1; // chaincode name
+  KVRWSet rwset = 2;
+  repeated CollectionReadWriteSet collection_hashed_rwset = 3;
+  repeated CollectionReadWriteSet collection_rwset = 4;
+}
+
+message KVRWSet {
+  repeated KVRead reads = 1;
+  repeated KVWrite writes = 2;
+  repeated KVMetadataWrite metadata_writes = 3;
+}
+
+message KVRead {
+  string key = 1;
+  bytes version = 2; // block_num:tx_num composite
+}
+
+message KVWrite {
+  string key = 1;
+  bytes value = 2;
+  bool is_delete = 3;
+}
+
+message KVMetadataWrite {
+  string key = 1;
+  repeated KVMetadataEntry entries = 2;
+}
+
+message KVMetadataEntry {
+  string name = 1;
+  bytes value = 2;
+}
+
+// ============================================================================
+// Private Data Read-Write Set
+// ============================================================================
+
+message CollectionReadWriteSet {
+  string collection_name = 1;
+  bytes hashed_rwset = 2;
+  repeated CollectionPvtReadWriteSet private_rwset = 3;
+}
+
+// CollectionPvtReadWriteSet is defined in block.proto
+
+// ============================================================================
+// Chaincode Input and Proposal
+// ============================================================================
+
+message ChaincodeInput {
+  repeated bytes args = 1;
+  map<string, bytes> decorations = 2;
+}
+
+message ChaincodeSpec {
+  ChaincodeType type = 1;
+  string chaincode_id = 2;
+  ChaincodeInput input = 3;
+  int32 timeout = 4;
+}
+
+enum ChaincodeType {
+  CHAINCODE_TYPE_UNSPECIFIED = 0;
+  CHAINCODE_TYPE_GOLANG = 1;
+  CHAINCODE_TYPE_NODE = 2;
+  CHAINCODE_TYPE_JAVA = 3;
+  CHAINCODE_TYPE_CAR = 4;
+}
+
+message ChaincodeInvocationSpec {
+  ChaincodeSpec chaincode_spec = 1;
+  string id_generation_alg = 2;
+}
+
+message Proposal {
+  bytes header = 1;
+  bytes payload = 2;
+  bytes extension = 3;
+}
+
+message SignedProposal {
+  bytes proposal_bytes = 1;
+  bytes signature = 2;
+}
+
+message ProposalResponse {
+  bytes payload = 1;
+  bytes endorsement = 2;
+  int32 status = 3;
+  string message = 4;
+  bytes payload_hash = 5;
+}
+
+message ProposalResponsePayload {
+  bytes proposal_hash = 1;
+  bytes extension = 2;
+}
+
+// ============================================================================
+// Transaction Processing
+// ============================================================================
+
+message Transaction {
+  repeated TransactionAction actions = 1;
+}
+
+message TransactionAction {
+  bytes header = 1;
+  bytes payload = 2;
+}
+
+message ChaincodeActionPayload {
+  bytes chaincode_proposal_payload = 1;
+  ChaincodeEndorsedAction action = 2;
+}
+
+message ChaincodeEndorsedAction {
+  bytes proposal_response_payload = 1;
+  repeated Endorsement endorsements = 2;
+}
+
+message ChaincodeAction {
+  bytes results = 1;
+  bytes events = 2;
+  bytes response = 3;
+  bytes chaincode_id = 4;
+}
+
+// ============================================================================
+// Transient Data
+// ============================================================================
+
+message TransientMap {
+  map<string, bytes> data = 1;
+}
+
+// ============================================================================
+// Private Data Distribution
+// ============================================================================
+
+message PrivateDataDistribution {
+  string tx_id = 1;
+  string namespace = 2;
+  string collection_name = 3;
+  repeated string target_peers = 4;
+  bytes pvt_rwset_hash = 5;
+  google.protobuf.Timestamp distributed_at = 6;
+}

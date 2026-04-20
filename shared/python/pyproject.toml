@@ -1,0 +1,21 @@
+[tool.poetry]
+name = "sovereign-shared"
+version = "0.1.0"
+description = "Shared Python libraries for Sovereign BaaS Kernel"
+authors = ["Sovereign BaaS Kernel Team"]
+readme = "README.md"
+packages = [{ include = "sovereign_shared", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+structlog = "^24.1"
+python-json-logger = "^2.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.2"
+mypy = "^1.10"
+ruff = "^0.4"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,440 @@
+syntax = "proto3";
+
+package control.gateway.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/gateway/v1;gatewayv1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/factory/v1/channel.proto";
+import "control/tis/v1/tenant.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+
+// ============================================================================
+// API Gateway Service (expanded with Fabric Gateway SDK pattern)
+// ============================================================================
+
+service APIGatewayService {
+  // Identity
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+
+  // Tenant
+  rpc GetTenant(GatewayGetTenantRequest) returns (GatewayGetTenantResponse);
+  rpc ListChannels(GatewayListChannelsRequest) returns (GatewayListChannelsResponse);
+  rpc GetConnectionProfile(GatewayGetConnectionProfileRequest) returns (GatewayGetConnectionProfileResponse);
+
+  // Transaction submission (Fabric Gateway pattern)
+  rpc EvaluateTransaction(GatewayEvaluateTransactionRequest) returns (GatewayEvaluateTransactionResponse);
+  rpc SubmitTransaction(SubmitTransactionRequest) returns (SubmitTransactionResponse);
+  rpc GetTransactionStatus(GetTransactionStatusRequest) returns (GetTransactionStatusResponse);
+
+  // Streaming events
+  rpc ChaincodeEvents(ChaincodeEventsRequest) returns (stream ChaincodeEventItem);
+  rpc BlockEvents(BlockEventsRequest) returns (stream BlockEventItem);
+  rpc FilteredBlockEvents(FilteredBlockEventsRequest) returns (stream FilteredBlockEventItem);
+
+  // Queries (read-only)
+  rpc QueryBlock(QueryBlockRequest) returns (QueryBlockResponse);
+  rpc QueryTransaction(QueryTransactionRequest) returns (QueryTransactionResponse);
+  rpc QueryChaincode(QueryChaincodeRequest) returns (QueryChaincodeResponse);
+  rpc QueryState(QueryStateRequest) returns (QueryStateResponse);
+
+  // Health
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc GetServiceStatus(GetServiceStatusRequest) returns (GetServiceStatusResponse);
+}
+
+// ============================================================================
+// Identity
+// ============================================================================
+
+message AuthenticateRequest {
+  common.v1.RequestContext context = 1;
+  string enrollment_id = 2;
+  bytes csr = 3;
+  string msp_id = 4;
+  string grant_type = 5;
+}
+
+message AuthenticateResponse {
+  oneof result {
+    AuthenticateSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message AuthenticateSuccess {
+  string access_token = 1;
+  string token_type = 2;
+  int64 expires_in = 3;
+  string refresh_token = 4;
+  string scope = 5;
+}
+
+message RefreshTokenRequest {
+  common.v1.RequestContext context = 1;
+  string refresh_token = 2;
+  string msp_id = 3;
+}
+
+message RefreshTokenResponse {
+  oneof result {
+    AuthenticateSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Tenant
+// ============================================================================
+
+message GatewayGetTenantRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+}
+
+message GatewayGetTenantResponse {
+  oneof result {
+    tis.v1.Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GatewayChannelSummary {
+  string channel_id = 1;
+  factory.v1.ChannelStatus status = 2;
+  repeated string my_msp_ids = 3;
+  repeated string peer_endpoints = 4;
+  repeated string orderer_endpoints = 5;
+  google.protobuf.Timestamp created_at = 6;
+  map<string, string> capabilities = 7;
+}
+
+message GatewayListChannelsRequest {
+  common.v1.RequestContext context = 1;
+  common.v1.Pagination pagination = 2;
+}
+
+message GatewayListChannelsResponse {
+  repeated GatewayChannelSummary channels = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GatewayGetConnectionProfileRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string format = 3; // "json", "yaml"
+}
+
+message GatewayGetConnectionProfileResponse {
+  oneof result {
+    bytes profile = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Evaluate Transaction (read-only, single peer)
+// ============================================================================
+
+message GatewayEvaluateTransactionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  repeated bytes args = 5;
+  repeated string target_peers = 6;
+  google.protobuf.Duration timeout = 7;
+}
+
+message GatewayEvaluateTransactionResponse {
+  oneof result {
+    GatewayEvaluateSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GatewayEvaluateSuccess {
+  bytes response_payload = 1;
+  string peer_msp_id = 2;
+  bytes read_write_set = 3;
+  uint64 latency_ms = 4;
+}
+
+// ============================================================================
+// Submit Transaction (write, endorsement + ordering)
+// ============================================================================
+
+message SubmitTransactionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  repeated bytes args = 5;
+  map<string, bytes> transient_data = 6;
+  repeated string endorsing_orgs = 7;
+  google.protobuf.Duration endorsement_timeout = 8;
+  google.protobuf.Duration commit_timeout = 9;
+  string idempotency_key = 10;
+  uint64 gas_limit = 11;
+}
+
+message SubmitTransactionResponse {
+  oneof result {
+    SubmitTransactionSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SubmitTransactionSuccess {
+  string transaction_id = 1;
+  TransactionStatus status = 2;
+  string block_number = 3;
+  string block_hash = 4;
+  bytes response_payload = 5;
+  repeated GatewayEndorsementDetail endorsements = 6;
+  google.protobuf.Timestamp committed_at = 7;
+  string commit_status = 8;
+}
+
+enum TransactionStatus {
+  TRANSACTION_STATUS_UNSPECIFIED = 0;
+  TRANSACTION_STATUS_SUBMITTED = 1;
+  TRANSACTION_STATUS_ENDORSED = 2;
+  TRANSACTION_STATUS_ORDERED = 3;
+  TRANSACTION_STATUS_COMMITTED = 4;
+  TRANSACTION_STATUS_INVALID = 5;
+  TRANSACTION_STATUS_EXPIRED = 6;
+  TRANSACTION_STATUS_ENDORSEMENT_FAILED = 7;
+  TRANSACTION_STATUS_ORDERING_FAILED = 8;
+}
+
+message GatewayEndorsementDetail {
+  string msp_id = 1;
+  bool valid = 2;
+  bytes response = 3;
+  uint64 latency_ms = 4;
+}
+
+message GetTransactionStatusRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string transaction_id = 3;
+}
+
+message GetTransactionStatusResponse {
+  oneof result {
+    TransactionStatusDetail detail = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TransactionStatusDetail {
+  string transaction_id = 1;
+  TransactionStatus status = 2;
+  string validation_code = 3;
+  uint64 block_number = 4;
+  bytes block_hash = 5;
+  google.protobuf.Timestamp committed_at = 6;
+  bytes response_payload = 7;
+  repeated GatewayEndorsementDetail endorsements = 8;
+  string creator_msp_id = 9;
+  uint64 gas_consumed = 10;
+}
+
+// ============================================================================
+// Streaming Events
+// ============================================================================
+
+message ChaincodeEventsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string event_name = 4;
+  uint64 start_block = 5;
+}
+
+message ChaincodeEventItem {
+  string transaction_id = 1;
+  string event_name = 2;
+  bytes payload = 3;
+  uint64 block_number = 4;
+  string chaincode_id = 5;
+  google.protobuf.Timestamp committed_at = 6;
+}
+
+message BlockEventsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 start_block = 3;
+}
+
+message BlockEventItem {
+  uint64 block_number = 1;
+  bytes block_hash = 2;
+  uint32 transaction_count = 3;
+  google.protobuf.Timestamp committed_at = 4;
+  bytes previous_block_hash = 5;
+}
+
+message FilteredBlockEventsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 start_block = 3;
+}
+
+message FilteredBlockEventItem {
+  uint64 block_number = 1;
+  bytes block_hash = 2;
+  repeated FilteredTransactionEvent transactions = 3;
+}
+
+message FilteredTransactionEvent {
+  string transaction_id = 1;
+  string validation_code = 2;
+  bool valid = 3;
+}
+
+// ============================================================================
+// Queries
+// ============================================================================
+
+message QueryBlockRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 block_number = 3;
+}
+
+message QueryBlockResponse {
+  oneof result {
+    BlockQueryResult block = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BlockQueryResult {
+  uint64 block_number = 1;
+  bytes block_hash = 2;
+  bytes previous_block_hash = 3;
+  google.protobuf.Timestamp committed_at = 4;
+  uint32 transaction_count = 5;
+  bytes raw_block = 6;
+}
+
+message QueryTransactionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string transaction_id = 3;
+}
+
+message QueryTransactionResponse {
+  oneof result {
+    TransactionQueryResult transaction = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TransactionQueryResult {
+  string transaction_id = 1;
+  string chaincode_id = 2;
+  string function = 3;
+  string creator_msp_id = 4;
+  string validation_code = 5;
+  uint64 block_number = 6;
+  bytes block_hash = 7;
+  google.protobuf.Timestamp committed_at = 8;
+  bytes response_payload = 9;
+}
+
+message QueryChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  repeated bytes args = 5;
+}
+
+message QueryChaincodeResponse {
+  oneof result {
+    QueryChaincodeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message QueryChaincodeSuccess {
+  bytes response_payload = 1;
+  string peer_msp_id = 2;
+}
+
+message QueryStateRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string key = 4;
+  string collection = 5;
+}
+
+message QueryStateResponse {
+  oneof result {
+    StateQueryResult state = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message StateQueryResult {
+  string key = 1;
+  bytes value = 2;
+  bytes version = 3;
+  bool is_delete = 4;
+  google.protobuf.Timestamp committed_at = 5;
+}
+
+// ============================================================================
+// Health & Status
+// ============================================================================
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool healthy = 1;
+  string version = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  repeated GatewayDependencyHealth dependencies = 4;
+}
+
+message GatewayDependencyHealth {
+  string name = 1;
+  bool healthy = 2;
+  string status = 3;
+  int64 latency_ms = 4;
+  google.protobuf.Timestamp last_successful_check = 5;
+}
+
+message GetServiceStatusRequest {
+  common.v1.RequestContext context = 1;
+}
+
+message GetServiceStatusResponse {
+  string tenant_id = 1;
+  repeated TenantQuotaUsage quotas = 2;
+  google.protobuf.Timestamp status_at = 3;
+  repeated ServiceEndpoint endpoints = 4;
+}
+
+message TenantQuotaUsage {
+  string quota_name = 1;
+  uint64 limit = 2;
+  uint64 used = 3;
+  uint64 remaining = 4;
+  double usage_percentage = 5;
+}
+
+message ServiceEndpoint {
+  string service_name = 1;
+  string endpoint = 2;
+  bool healthy = 3;
+  int64 latency_ms = 4;
+}

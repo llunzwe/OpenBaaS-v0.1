@@ -1,0 +1,323 @@
+syntax = "proto3";
+
+package control.clm.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/clm/v1;clmv1";
+
+import "data/fabric/v1/chaincode.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Package Types (expanded)
+// ============================================================================
+
+enum PackageType {
+  PACKAGE_TYPE_UNSPECIFIED = 0;
+  PACKAGE_TYPE_SOURCE_ARCHIVE = 1;
+  PACKAGE_TYPE_CONTAINER_IMAGE = 2;
+  PACKAGE_TYPE_PREBUILT_BINARY = 3;
+}
+
+import "common/v1/types.proto";
+
+enum DeploymentStatus {
+  DEPLOYMENT_STATUS_UNSPECIFIED = 0;
+  DEPLOYMENT_STATUS_SUBMITTED = 1;
+  DEPLOYMENT_STATUS_SCANNING = 2;
+  DEPLOYMENT_STATUS_PENDING_APPROVAL = 3;
+  DEPLOYMENT_STATUS_APPROVED_TENANT = 4;
+  DEPLOYMENT_STATUS_APPROVED_SECURITY = 5;
+  DEPLOYMENT_STATUS_COMMITTED = 6;
+  DEPLOYMENT_STATUS_REJECTED = 7;
+  DEPLOYMENT_STATUS_HALTED = 8;
+  DEPLOYMENT_STATUS_DEPRECATED = 9;
+  DEPLOYMENT_STATUS_ROLLING_BACK = 10;
+}
+
+// ============================================================================
+// Chaincode Package (expanded)
+// ============================================================================
+
+message CLMChaincodePackage {
+  string id = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  PackageType package_type = 4;
+  bytes checksum = 5;
+  int64 package_size = 6;
+  string language = 7;
+  ContainerImageReference container_ref = 8;
+  bytes cosign_signature = 9;
+  bytes sbom_hash = 10;
+  string sbom_format = 11;
+  common.v1.SLSALevel slsa_level = 12;
+  string channel_id = 13;
+  string tenant_id = 14;
+  google.protobuf.Timestamp submitted_at = 15;
+  string submitted_by = 16;
+  bytes package_id = 17; // Fabric-calculated package_id = hash(package_bytes)
+  string storage_reference = 18; // MinIO reference
+  bytes package_bytes_hash = 19;
+}
+
+message ContainerImageReference {
+  string registry = 1;
+  string repository = 2;
+  string tag = 3;
+  bytes digest = 4;
+  string platform = 5;
+}
+
+// ============================================================================
+// Chaincode Definition (Fabric 2.x Lifecycle V2)
+// ============================================================================
+
+message ChaincodeDefinitionRecord {
+  string id = 1;
+  string chaincode_name = 2;
+  int64 sequence = 3;
+  string version = 4;
+  bytes endorsement_policy = 5;
+  data.fabric.v1.CollectionConfigPackage collections = 6;
+  bool init_required = 7;
+  bytes validation_parameter = 8;
+  string channel_id = 9;
+  string tenant_id = 10;
+  google.protobuf.Timestamp created_at = 11;
+  string created_by = 12;
+}
+
+// ============================================================================
+// Deployment Record (expanded)
+// ============================================================================
+
+message DeploymentRecord {
+  string id = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  string sequence = 4;
+  DeploymentStatus status = 5;
+  bytes package_checksum = 6;
+  string committed_block = 7;
+  string tenant_id = 8;
+  string channel_id = 9;
+  google.protobuf.Timestamp submitted_at = 10;
+  google.protobuf.Timestamp committed_at = 11;
+  string committed_by = 12;
+  string package_id = 13;
+  bytes definition_hash = 14;
+}
+
+// ============================================================================
+// Approval (expanded)
+// ============================================================================
+
+message Approval {
+  string organization = 1;
+  string approver_spiffe_id = 2;
+  bytes signature = 3;
+  google.protobuf.Timestamp approved_at = 4;
+  ApprovalType approval_type = 5;
+  string deployment_id = 6;
+}
+
+enum ApprovalType {
+  APPROVAL_TYPE_UNSPECIFIED = 0;
+  APPROVAL_TYPE_TENANT_ADMIN = 1;
+  APPROVAL_TYPE_SECURITY_OFFICER = 2;
+  APPROVAL_TYPE_AUTO_CI = 3;
+  APPROVAL_TYPE_BAAS_OPERATOR = 4;
+}
+
+// ============================================================================
+// Chaincode Approval Status (per-organization)
+// ============================================================================
+
+message ChaincodeApprovalStatus {
+  string id = 1;
+  string deployment_id = 2;
+  string msp_id = 3;
+  bool approved = 4;
+  bytes approval_signature = 5;
+  google.protobuf.Timestamp approved_at = 6;
+  string approved_by = 7;
+}
+
+// ============================================================================
+// Security Attestation (expanded)
+// ============================================================================
+
+message SecurityAttestation {
+  string deployment_id = 1;
+  bool determinism_passed = 2;
+  bool forbidden_calls_passed = 3;
+  repeated string vulnerabilities = 4;
+  uint32 critical_count = 5;
+  uint32 high_count = 6;
+  uint32 medium_count = 7;
+  uint32 low_count = 8;
+  string scanner_version = 9;
+  google.protobuf.Timestamp scanned_at = 10;
+  bytes scan_report_hash = 11;
+  repeated string forbidden_calls_detected = 12;
+  bytes sbom_hash = 13;
+  common.v1.SLSALevel slsa_level = 14;
+  string scan_id = 15;
+}
+
+message SBOM {
+  string id = 1;
+  string package_id = 2;
+  string format = 3;
+  string sbom_data_json = 4;
+  bytes sbom_hash = 5;
+  google.protobuf.Timestamp generated_at = 6;
+  string generator_tool = 7;
+  string schema_version = 8;
+}
+
+// ============================================================================
+// Emergency Halt (expanded)
+// ============================================================================
+
+message EmergencyHaltRecord {
+  string id = 1;
+  string deployment_id = 2;
+  string halted_by = 3;
+  string halt_reason = 4;
+  repeated string cve_ids = 5;
+  bytes endorsement_policy_updated_to = 6;
+  google.protobuf.Timestamp notification_sent_at = 7;
+  repeated string notification_channels = 8;
+  google.protobuf.Timestamp resumed_at = 9;
+  string resumed_by = 10;
+  string patch_deployment_id = 11;
+  repeated string affected_collections = 12;
+  HaltScope scope = 13;
+}
+
+enum HaltScope {
+  HALT_SCOPE_UNSPECIFIED = 0;
+  HALT_SCOPE_CHAINCODE = 1;
+  HALT_SCOPE_COLLECTION = 2;
+  HALT_SCOPE_CHANNEL = 3;
+}
+
+// ============================================================================
+// Chaincode Collections
+// ============================================================================
+
+message ChaincodeCollection {
+  string id = 1;
+  string chaincode_id = 2;
+  string channel_id = 3;
+  string collection_name = 4;
+  string member_org_policy = 5;
+  int32 required_peer_count = 6;
+  int32 maximum_peer_count = 7;
+  int64 block_to_live = 8;
+  bool member_only_read = 9;
+  bool member_only_write = 10;
+  bytes endorsement_policy = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+// ============================================================================
+// Chaincode Build
+// ============================================================================
+
+message ChaincodeBuild {
+  string id = 1;
+  string package_id = 2;
+  string build_id = 3;
+  BuildStatus status = 4;
+  bytes build_output = 5;
+  string error_message = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  string builder_type = 9; // "docker", "kubernetes", "external"
+}
+
+enum BuildStatus {
+  BUILD_STATUS_UNSPECIFIED = 0;
+  BUILD_STATUS_PENDING = 1;
+  BUILD_STATUS_IN_PROGRESS = 2;
+  BUILD_STATUS_SUCCESS = 3;
+  BUILD_STATUS_FAILED = 4;
+}
+
+// ============================================================================
+// Validation Parameter
+// ============================================================================
+
+message ValidationParameterRecord {
+  string id = 1;
+  string deployment_id = 2;
+  bytes endorsement_policy = 3;
+  bytes validation_parameter = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// ============================================================================
+// Package Storage Reference
+// ============================================================================
+
+message PackageStorageRecord {
+  string id = 1;
+  string package_id = 2;
+  string storage_backend = 3; // "minio", "s3", "gcs"
+  string bucket = 4;
+  string object_key = 5;
+  bytes object_hash = 6;
+  int64 object_size = 7;
+  string encryption_key_id = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+// ============================================================================
+// Emergency Halt Policy
+// ============================================================================
+
+message EmergencyHaltPolicy {
+  string id = 1;
+  string deployment_id = 2;
+  string tenant_id = 3;
+  string channel_id = 4;
+  string chaincode_id = 5;
+  HaltScope scope = 6;
+  string halt_reason = 7;
+  repeated string cve_ids = 8;
+  string halted_by = 9;
+  google.protobuf.Timestamp halted_at = 10;
+  string resumed_by = 11;
+  google.protobuf.Timestamp resumed_at = 12;
+  string patch_deployment_id = 13;
+  bytes authorization_signature = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+// ============================================================================
+// Scan Report
+// ============================================================================
+
+message ScanReport {
+  string id = 1;
+  string package_id = 2;
+  string deployment_id = 3;
+  bool determinism_passed = 4;
+  bool forbidden_calls_passed = 5;
+  repeated string vulnerabilities = 6;
+  uint32 critical_count = 7;
+  uint32 high_count = 8;
+  uint32 medium_count = 9;
+  uint32 low_count = 10;
+  string scanner_version = 11;
+  google.protobuf.Timestamp scanned_at = 12;
+  bytes scan_report_hash = 13;
+  repeated string forbidden_calls_detected = 14;
+  bytes sbom_hash = 15;
+  common.v1.SLSALevel slsa_level = 16;
+  string scan_status = 17;
+  google.protobuf.Timestamp created_at = 18;
+}

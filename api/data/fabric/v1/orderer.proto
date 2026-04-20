@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Orderer Cluster and Raft Primitives
+// ============================================================================
+
+// OrdererNode represents a single orderer node in the cluster.
+message OrdererNode {
+  string id = 1;
+  string msp_id = 2;
+  string host = 3;
+  int32 port = 4;
+  int32 raft_id = 5;
+  bool tls_enabled = 6;
+  bytes tls_cert = 7;
+  bytes client_tls_cert = 8;
+  bytes server_tls_cert = 9;
+  SiteLocation location = 10;
+  OrdererNodeStatus status = 11;
+  google.protobuf.Timestamp joined_at = 12;
+}
+
+enum OrdererNodeStatus {
+  ORDERER_NODE_STATUS_UNSPECIFIED = 0;
+  ORDERER_NODE_STATUS_PENDING = 1;
+  ORDERER_NODE_STATUS_ACTIVE = 2;
+  ORDERER_NODE_STATUS_FOLLOWER = 3;
+  ORDERER_NODE_STATUS_LEADER = 4;
+  ORDERER_NODE_STATUS_DEGRADED = 5;
+  ORDERER_NODE_STATUS_OFFLINE = 6;
+  ORDERER_NODE_STATUS_REMOVED = 7;
+}
+
+// DEPRECATED: Use common.v1.SiteLocation (defined in common/v1/types.proto).
+// This duplicate enum is retained for backward compatibility only.
+enum SiteLocation {
+  SITE_LOCATION_UNSPECIFIED = 0;
+  SITE_LOCATION_RACKZAR = 1;
+  SITE_LOCATION_TELONE = 2;
+  SITE_LOCATION_THIRD_SITE = 3;
+}
+
+// RaftClusterStatus represents the current view of the Raft cluster.
+message RaftClusterStatus {
+  string channel_id = 1;
+  int32 node_count = 2;
+  int32 leader_raft_id = 3;
+  string leader_host = 4;
+  int64 current_term = 5;
+  int64 commit_index = 6;
+  int64 applied_index = 7;
+  repeated RaftNodeStatus node_statuses = 8;
+  google.protobuf.Timestamp observed_at = 9;
+}
+
+// RaftNodeStatus is the status of a single Raft node.
+message RaftNodeStatus {
+  int32 raft_id = 1;
+  string host = 2;
+  int32 port = 3;
+  RaftNodeState state = 4;
+  int64 term = 5;
+  int64 log_index = 6;
+  int64 match_index = 7;
+  int64 next_index = 8;
+  int64 pending_count = 9;
+  google.protobuf.Timestamp last_heartbeat = 10;
+}
+
+enum RaftNodeState {
+  RAFT_NODE_STATE_UNSPECIFIED = 0;
+  RAFT_NODE_STATE_FOLLOWER = 1;
+  RAFT_NODE_STATE_CANDIDATE = 2;
+  RAFT_NODE_STATE_LEADER = 3;
+  RAFT_NODE_STATE_SNAPSHOTTING = 4;
+  RAFT_NODE_STATE_INACTIVE = 5;
+}
+
+// OrdererEndpoints is a list of orderers for a channel.
+message OrdererEndpoints {
+  string channel_id = 1;
+  repeated OrdererEndpoint endpoints = 2;
+}
+
+message OrdererEndpoint {
+  string host = 1;
+  int32 port = 2;
+  string msp_id = 3;
+  bytes tls_cert_hash = 4;
+}
+
+// ============================================================================
+// Block Cutting and Channel Restrictions
+// ============================================================================
+
+// ChannelRestrictions limits which channels an orderer can create.
+message ChannelRestrictions {
+  int64 max_count = 1;
+}
+
+// KafkaBrokers lists Kafka broker endpoints (legacy, but needed for migration).
+message KafkaBrokers {
+  repeated string brokers = 1;
+}
+
+// ============================================================================
+// Snapshot Management
+// ============================================================================
+
+// SnapshotRequest initiates a snapshot on an orderer.
+message SnapshotRequest {
+  string channel_id = 1;
+  uint64 block_number = 2;
+  string requester_msp_id = 3;
+}
+
+// SnapshotStatus reports the status of a snapshot operation.
+message SnapshotStatus {
+  string channel_id = 1;
+  uint64 block_number = 2;
+  SnapshotState state = 3;
+  int32 progress_percent = 4;
+  string storage_path = 5;
+  bytes checksum = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  string error_message = 9;
+}
+
+enum SnapshotState {
+  SNAPSHOT_STATE_UNSPECIFIED = 0;
+  SNAPSHOT_STATE_PENDING = 1;
+  SNAPSHOT_STATE_IN_PROGRESS = 2;
+  SNAPSHOT_STATE_COMPLETED = 3;
+  SNAPSHOT_STATE_FAILED = 4;
+}

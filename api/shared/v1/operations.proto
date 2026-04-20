@@ -1,0 +1,211 @@
+syntax = "proto3";
+
+package shared.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/shared/v1;sharedv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Operational Infrastructure Types
+// ============================================================================
+
+message BackupPolicy {
+  string policy_id = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string target_schema = 4;
+  string target_table = 5;
+  string schedule_cron = 6;
+  string backup_type = 7;
+  int32 retention_days = 8;
+  string storage_backend = 9;
+  string storage_bucket = 10;
+  string encryption_key_id = 11;
+  bool compressed = 12;
+  bool active = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message RestorePoint {
+  string restore_point_id = 1;
+  string policy_id = 2;
+  string tenant_id = 3;
+  google.protobuf.Timestamp backup_time = 4;
+  string backup_type = 5;
+  string storage_path = 6;
+  int64 size_bytes = 7;
+  string checksum = 8;
+  bool verified = 9;
+  google.protobuf.Timestamp verified_at = 10;
+  bool available = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+message ReplicationLag {
+  string measurement_id = 1;
+  string primary_site = 2;
+  string replica_site = 3;
+  int64 lag_ms = 4;
+  int64 lag_bytes = 5;
+  bool within_threshold = 6;
+  int64 threshold_ms = 7;
+  google.protobuf.Timestamp measured_at = 8;
+}
+
+message FailoverDecision {
+  string decision_id = 1;
+  string trigger = 2;
+  string from_site = 3;
+  string to_site = 4;
+  repeated string affected_services = 5;
+  string rationale = 6;
+  FailoverStatus status = 7;
+  string initiated_by = 8;
+  google.protobuf.Timestamp initiated_at = 9;
+  google.protobuf.Timestamp completed_at = 10;
+}
+
+enum FailoverStatus {
+  FAILOVER_STATUS_UNSPECIFIED = 0;
+  FAILOVER_STATUS_PENDING = 1;
+  FAILOVER_STATUS_IN_PROGRESS = 2;
+  FAILOVER_STATUS_COMPLETED = 3;
+  FAILOVER_STATUS_FAILED = 4;
+  FAILOVER_STATUS_ROLLED_BACK = 5;
+}
+
+message IdempotencyKey {
+  string idempotency_key = 1;
+  string service = 2;
+  bytes request_hash = 3;
+  bytes response_payload = 4;
+  string status = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  string correlation_id = 9;
+  string tenant_id = 10;
+}
+
+message SagaState {
+  string saga_id = 1;
+  string saga_type = 2;
+  string status = 3;
+  int32 current_step = 4;
+  int32 total_steps = 5;
+  repeated SagaStep steps = 6;
+  map<string, string> context = 7;
+  map<string, string> compensation_context = 8;
+  string error_message = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp completed_at = 12;
+  string tenant_id = 13;
+  string correlation_id = 14;
+}
+
+message SagaStep {
+  int32 step_number = 1;
+  string step_name = 2;
+  string status = 3;
+  string error_message = 4;
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp completed_at = 6;
+}
+
+message ScheduledJob {
+  string id = 1;
+  string job_name = 2;
+  string job_type = 3;
+  string cron_expression = 4;
+  map<string, string> payload = 5;
+  string status = 6;
+  google.protobuf.Timestamp last_run_at = 7;
+  string last_run_status = 8;
+  string last_run_error = 9;
+  google.protobuf.Timestamp next_run_at = 10;
+  int32 run_count = 11;
+  int32 failure_count = 12;
+  int32 timeout_seconds = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  string created_by = 16;
+  string tenant_id = 17;
+}
+
+message WebhookSubscription {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string url = 4;
+  bytes secret_hash = 5;
+  repeated string event_types = 6;
+  string channel_id = 7;
+  string chaincode_id = 8;
+  bool active = 9;
+  int32 delivery_count = 10;
+  int32 failure_count = 11;
+  google.protobuf.Timestamp last_delivered_at = 12;
+  google.protobuf.Timestamp last_failure_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  string created_by = 16;
+}
+
+message ApiRequestLog {
+  string log_id = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  string service_name = 4;
+  string method = 5;
+  string path = 6;
+  int32 status_code = 7;
+  int64 request_size_bytes = 8;
+  int64 response_size_bytes = 9;
+  int64 latency_ms = 10;
+  string ip_address = 11;
+  string user_agent = 12;
+  string correlation_id = 13;
+  string idempotency_key = 14;
+  string error_code = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message Notification {
+  string id = 1;
+  string tenant_id = 2;
+  string notification_type = 3;
+  string recipient = 4;
+  string subject = 5;
+  string body = 6;
+  map<string, string> payload = 7;
+  int32 priority = 8;
+  string status = 9;
+  int32 retry_count = 10;
+  int32 max_retries = 11;
+  google.protobuf.Timestamp next_retry_at = 12;
+  google.protobuf.Timestamp sent_at = 13;
+  google.protobuf.Timestamp delivered_at = 14;
+  string error_message = 15;
+  google.protobuf.Timestamp created_at = 16;
+  string correlation_id = 17;
+}
+
+message DataRetentionPolicy {
+  string id = 1;
+  string tenant_id = 2;
+  string policy_name = 3;
+  string target_schema = 4;
+  string target_table = 5;
+  int32 retention_days = 6;
+  bool archive_before_delete = 7;
+  string archive_storage = 8;
+  bool active = 9;
+  google.protobuf.Timestamp last_executed_at = 10;
+  string last_executed_status = 11;
+  google.protobuf.Timestamp next_execution_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}

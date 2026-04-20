@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package control.compliance.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/compliance/v1;compliancev1";
+
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+enum ReportType {
+  REPORT_TYPE_UNSPECIFIED = 0;
+  REPORT_TYPE_DAILY_SUMMARY = 1;
+  REPORT_TYPE_SANCTIONS_LOG = 2;
+  REPORT_TYPE_BALANCE_ATTESTATION = 3;
+  REPORT_TYPE_AUDIT_TRAIL = 4;
+  REPORT_TYPE_CUSTOM = 5;
+  REPORT_TYPE_IDENTITY_LIFECYCLE = 6;
+  REPORT_TYPE_CHAINCODE_DEPLOYMENT_AUDIT = 7;
+  REPORT_TYPE_SYSTEM_CHANNEL_GOVERNANCE = 8;
+  REPORT_TYPE_SUSPICIOUS_ACTIVITY = 9;
+}
+
+enum ReportFormat {
+  REPORT_FORMAT_UNSPECIFIED = 0;
+  REPORT_FORMAT_PDF = 1;
+  REPORT_FORMAT_CSV = 2;
+  REPORT_FORMAT_JSON = 3;
+  REPORT_FORMAT_XLSX = 4;
+  REPORT_FORMAT_PARQUET = 5;
+}
+
+enum AnomalyType {
+  ANOMALY_TYPE_UNSPECIFIED = 0;
+  ANOMALY_TYPE_STRUCTURING = 1;
+  ANOMALY_TYPE_RAPID_MOVEMENT = 2;
+  ANOMALY_TYPE_SANCTIONS_MATCH = 3;
+  ANOMALY_TYPE_ROUND_TRIP = 4;
+  ANOMALY_TYPE_UNUSUAL_HOURS = 5;
+  ANOMALY_TYPE_POLICY_VIOLATION_BURST = 6;
+  ANOMALY_TYPE_ORACLE_SEQUENCE_GAP = 7;
+  ANOMALY_TYPE_MIRROR_LAG = 8;
+  ANOMALY_TYPE_RATE_LIMIT_BURST = 9;
+  ANOMALY_TYPE_CERTIFICATE_EXPIRY_IMMINENT = 10;
+}
+
+message Report {
+  string id = 1;
+  string tenant_id = 2;
+  ReportType report_type = 3;
+  string title = 4;
+  ReportFormat format = 5;
+  bytes content = 6;
+  bytes attestation_hash = 7;
+  string generated_by = 8;
+  google.protobuf.Timestamp generated_at = 9;
+  google.protobuf.Timestamp period_start = 10;
+  google.protobuf.Timestamp period_end = 11;
+  uint64 generation_duration_ms = 12;
+  string encryption_key_id = 13;
+}
+
+message Attestation {
+  string id = 1;
+  string report_id = 2;
+  bytes report_hash = 3;
+  string blockchain_tx_id = 4;
+  uint64 block_number = 5;
+  google.protobuf.Timestamp attested_at = 6;
+  string attested_by = 7;
+}
+
+message MirrorBlock {
+  uint64 block_number = 1;
+  string channel_id = 2;
+  bytes block_hash = 3;
+  int32 transaction_count = 4;
+  int32 valid_count = 5;
+  int32 invalid_count = 6;
+  google.protobuf.Timestamp committed_at = 7;
+  bytes previous_block_hash = 8;
+  uint64 data_size_bytes = 9;
+}
+
+message MirrorTransaction {
+  string id = 1;
+  uint64 block_number = 2;
+  string channel_id = 3;
+  string chaincode_id = 4;
+  string function = 5;
+  ComplianceTxValidationStatus status = 6;
+  string validation_code = 7;
+  google.protobuf.Timestamp committed_at = 8;
+  string creator_msp_id = 9;
+  uint32 tx_index = 10;
+}
+
+enum ComplianceTxValidationStatus {
+  TX_VALIDATION_STATUS_UNSPECIFIED = 0;
+  TX_VALIDATION_STATUS_VALID = 1;
+  TX_VALIDATION_STATUS_INVALID = 2;
+}
+
+message MirrorStateWrite {
+  string id = 1;
+  string transaction_id = 2;
+  uint64 block_number = 3;
+  string channel_id = 4;
+  string chaincode_id = 5;
+  string key = 6;
+  bytes value = 7;
+  bool is_delete = 8;
+  bytes previous_value = 9;
+  google.protobuf.Timestamp committed_at = 10;
+}
+
+message MirrorChaincodeEvent {
+  string id = 1;
+  string transaction_id = 2;
+  uint64 block_number = 3;
+  string channel_id = 4;
+  string chaincode_id = 5;
+  string event_name = 6;
+  bytes payload = 7;
+  bytes payload_hash = 8;
+  google.protobuf.Timestamp committed_at = 9;
+}
+
+message Anomaly {
+  string id = 1;
+  string tenant_id = 2;
+  AnomalyType anomaly_type = 3;
+  common.v1.SeverityLevel severity = 4;
+  string description = 5;
+  AnomalyEvidence evidence = 6;
+  bool resolved = 7;
+  string resolved_by = 8;
+  google.protobuf.Timestamp resolved_at = 9;
+  string resolution_notes = 10;
+  google.protobuf.Timestamp detected_at = 11;
+  string detected_by = 12;
+}
+
+message AnomalyEvidence {
+  repeated string related_transaction_ids = 1;
+  repeated string related_identity_ids = 2;
+  bytes pattern_snapshot = 3;
+  string triggering_rule_id = 4;
+  bytes raw_evidence_hash = 5;
+}
+
+message RegulatorySubmission {
+  string id = 1;
+  string report_id = 2;
+  string regulator_code = 3;
+  string submission_method = 4;
+  google.protobuf.Timestamp submitted_at = 5;
+  string acknowledgement_id = 6;
+  SubmissionStatus status = 7;
+  string rejection_reason = 8;
+  google.protobuf.Timestamp acknowledged_at = 9;
+}
+
+enum SubmissionStatus {
+  SUBMISSION_STATUS_UNSPECIFIED = 0;
+  SUBMISSION_STATUS_PENDING = 1;
+  SUBMISSION_STATUS_SUBMITTED = 2;
+  SUBMISSION_STATUS_ACKNOWLEDGED = 3;
+  SUBMISSION_STATUS_REJECTED = 4;
+}
+
+message DataArchiveRecord {
+  string id = 1;
+  string table_name = 2;
+  google.protobuf.Timestamp archive_start = 3;
+  google.protobuf.Timestamp archive_end = 4;
+  uint64 row_count = 5;
+  string minio_reference = 6;
+  bytes checksum = 7;
+  google.protobuf.Timestamp archived_at = 8;
+  string archived_by = 9;
+  string compression_format = 10;
+  uint64 original_size_bytes = 11;
+  uint64 compressed_size_bytes = 12;
+}

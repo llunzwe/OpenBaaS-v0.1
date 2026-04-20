@@ -1,0 +1,224 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+
+// ============================================================================
+// Hardware Security Module (HSM) Service
+// ============================================================================
+// Provides PKCS#11-compatible remote signing and key generation
+// with threshold cryptography ceremony support.
+// ============================================================================
+
+service HSMService {
+  // GenerateKeyPair generates an asymmetric key pair inside the HSM.
+  rpc GenerateKeyPair(GenerateKeyPairRequest) returns (GenerateKeyPairResponse);
+
+  // Sign performs a remote signing operation using an HSM-backed key.
+  rpc Sign(SignRequest) returns (SignResponse);
+
+  // GetPublicKey retrieves the public key for an HSM-backed key.
+  rpc GetPublicKey(GetPublicKeyRequest) returns (GetPublicKeyResponse);
+
+  // ImportWrappedKey imports a key wrapped under an HSM key-encryption key.
+  rpc ImportWrappedKey(ImportWrappedKeyRequest) returns (ImportWrappedKeyResponse);
+
+  // ExportWrappedKey exports a key wrapped under a target public key.
+  rpc ExportWrappedKey(ExportWrappedKeyRequest) returns (ExportWrappedKeyResponse);
+
+  // GetKeyAttestation retrieves an HSM attestation report for a key.
+  rpc GetKeyAttestation(GetKeyAttestationRequest) returns (GetKeyAttestationResponse);
+
+  // ListHSMKeys lists keys managed by the HSM for a tenant.
+  rpc ListHSMKeys(ListHSMKeysRequest) returns (ListHSMKeysResponse);
+
+  // DestroyKey permanently destroys an HSM-backed key.
+  rpc DestroyKey(DestroyKeyRequest) returns (DestroyKeyResponse);
+}
+
+message GenerateKeyPairRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_label = 3;
+  KeyAlgorithm algorithm = 4;
+  int32 key_size = 5;
+  string hsm_partition = 6;
+  bool extractable = 7;
+  bool sensitive = 8;
+  map<string, string> attributes = 9;
+}
+
+message GenerateKeyPairResponse {
+  oneof result {
+    GenerateKeyPairSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GenerateKeyPairSuccess {
+  string key_handle = 1;
+  string key_label = 2;
+  bytes public_key = 3;
+  KeyAlgorithm algorithm = 4;
+  string hsm_serial = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message SignRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_handle = 3;
+  bytes digest = 4;
+  SignatureHash hash_algorithm = 5;
+  string mechanism = 6; // PKCS1, PSS, ECDSA
+}
+
+message SignResponse {
+  oneof result {
+    SignSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SignSuccess {
+  bytes signature = 1;
+  string key_handle = 2;
+  string mechanism = 3;
+}
+
+message GetPublicKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_handle = 3;
+}
+
+message GetPublicKeyResponse {
+  oneof result {
+    GetPublicKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetPublicKeySuccess {
+  string key_handle = 1;
+  bytes public_key = 2;
+  KeyAlgorithm algorithm = 3;
+  string key_label = 4;
+}
+
+message ImportWrappedKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_label = 3;
+  bytes wrapped_key = 4;
+  string wrapping_key_handle = 5;
+  KeyAlgorithm algorithm = 6;
+  map<string, string> attributes = 7;
+}
+
+message ImportWrappedKeyResponse {
+  oneof result {
+    ImportWrappedKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ImportWrappedKeySuccess {
+  string key_handle = 1;
+  string key_label = 2;
+  google.protobuf.Timestamp imported_at = 3;
+}
+
+message ExportWrappedKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_handle = 3;
+  bytes target_public_key = 4;
+  string wrapping_mechanism = 5;
+}
+
+message ExportWrappedKeyResponse {
+  oneof result {
+    ExportWrappedKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ExportWrappedKeySuccess {
+  string key_handle = 1;
+  bytes wrapped_key = 2;
+  string wrapping_mechanism = 3;
+}
+
+message GetKeyAttestationRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_handle = 3;
+}
+
+message GetKeyAttestationResponse {
+  oneof result {
+    KeyAttestation attestation = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message KeyAttestation {
+  string key_handle = 1;
+  bytes attestation_document = 2;
+  string hsm_serial = 3;
+  string hsm_firmware_version = 4;
+  string fips_level = 5;
+  google.protobuf.Timestamp attested_at = 6;
+  bytes key_attributes = 7;
+}
+
+message ListHSMKeysRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  Pagination pagination = 3;
+}
+
+message ListHSMKeysResponse {
+  repeated HSMKeyInfo keys = 1;
+  PaginationResponse pagination = 2;
+}
+
+message HSMKeyInfo {
+  string key_handle = 1;
+  string key_label = 2;
+  KeyAlgorithm algorithm = 3;
+  int32 key_size = 4;
+  string hsm_serial = 5;
+  string hsm_partition = 6;
+  bool extractable = 7;
+  bool sensitive = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp last_used_at = 10;
+  string usage_count = 11;
+}
+
+message DestroyKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string key_handle = 3;
+  bytes authorization_signature = 4;
+}
+
+message DestroyKeyResponse {
+  oneof result {
+    DestroyKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message DestroyKeySuccess {
+  string key_handle = 1;
+  google.protobuf.Timestamp destroyed_at = 2;
+}

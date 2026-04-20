@@ -1,0 +1,260 @@
+syntax = "proto3";
+
+package control.tis.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/tis/v1;tisv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// SSO & Identity Federation Types
+// ============================================================================
+// Enterprise tenants require SAML 2.0 and OpenID Connect (OIDC) integration
+// for single sign-on. These types model the configuration, assertions,
+// and token exchange flows.
+// ============================================================================
+
+// SAMLConfig holds the SAML 2.0 identity provider configuration for a tenant.
+message SAMLConfig {
+  // Unique configuration ID.
+  string id = 1;
+
+  // Tenant ID.
+  string tenant_id = 2;
+
+  // Human-readable name (e.g., "Microsoft Entra ID").
+  string name = 3;
+
+  // SAML entity ID (SP entity ID).
+  string entity_id = 4;
+
+  // IdP SSO URL.
+  string idp_sso_url = 5;
+
+  // IdP metadata URL or raw XML.
+  string idp_metadata = 6;
+
+  // IdP public signing certificate (PEM or base64).
+  string idp_signing_cert = 7;
+
+  // SP assertion consumer service URL.
+  string sp_acs_url = 8;
+
+  // Whether SAML assertions must be signed.
+  bool signed_assertions_required = 9;
+
+  // Whether SAML responses must be encrypted.
+  bool encrypted_responses_required = 10;
+
+  // SAML attribute mappings: SAML attribute → platform identity attribute.
+  map<string, string> attribute_mappings = 11;
+
+  // Whether this IdP is active.
+  bool active = 12;
+
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+// SAMLAssertion represents a parsed SAML assertion after successful IdP auth.
+message SAMLAssertion {
+  // Assertion ID.
+  string assertion_id = 1;
+
+  // Issuer (IdP entity ID).
+  string issuer = 2;
+
+  // Subject (user identifier).
+  string subject = 3;
+
+  // Subject format (e.g., "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress").
+  string subject_format = 4;
+
+  // Session index for logout.
+  string session_index = 5;
+
+  // Attributes extracted from the assertion.
+  map<string, RepeatedString> attributes = 6;
+
+  // When the assertion was issued.
+  google.protobuf.Timestamp issue_instant = 7;
+
+  // When the assertion expires.
+  google.protobuf.Timestamp not_on_or_after = 8;
+
+  // Audience restriction.
+  string audience = 9;
+
+  // Raw assertion XML (for audit).
+  string raw_xml = 10;
+}
+
+// RepeatedString is a wrapper for repeated strings inside a map value.
+message RepeatedString {
+  repeated string values = 1;
+}
+
+// OIDCConfig holds the OpenID Connect identity provider configuration.
+message OIDCConfig {
+  // Unique configuration ID.
+  string id = 1;
+
+  // Tenant ID.
+  string tenant_id = 2;
+
+  // Human-readable name (e.g., "Google Workspace").
+  string name = 3;
+
+  // OIDC issuer URL.
+  string issuer_url = 4;
+
+  // OAuth 2.0 authorization endpoint.
+  string authorization_endpoint = 5;
+
+  // OAuth 2.0 token endpoint.
+  string token_endpoint = 6;
+
+  // OIDC userinfo endpoint.
+  string userinfo_endpoint = 7;
+
+  // JWKS URI for key rotation.
+  string jwks_uri = 8;
+
+  // Client ID registered with the IdP.
+  string client_id = 9;
+
+  // Client secret (encrypted at rest).
+  string client_secret_encrypted = 10;
+
+  // Scopes to request.
+  repeated string scopes = 11;
+
+  // OIDC attribute mappings: claim → platform identity attribute.
+  map<string, string> claim_mappings = 12;
+
+  // Whether this IdP is active.
+  bool active = 13;
+
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// IDToken represents a parsed OIDC ID token.
+message IDToken {
+  // Token issuer.
+  string iss = 1;
+
+  // Subject (user identifier).
+  string sub = 2;
+
+  // Audience (client ID).
+  string aud = 3;
+
+  // Expiration time (Unix timestamp).
+  int64 exp = 4;
+
+  // Issued at time (Unix timestamp).
+  int64 iat = 5;
+
+  // Nonce for replay protection.
+  string nonce = 6;
+
+  // Authentication time (Unix timestamp).
+  int64 auth_time = 7;
+
+  // Authentication method reference.
+  string amr = 8;
+
+  // Access Control Entry (group/role membership).
+  repeated string acr = 9;
+
+  // Email claim.
+  string email = 10;
+
+  // Email verified.
+  bool email_verified = 11;
+
+  // Name claim.
+  string name = 12;
+
+  // Given name.
+  string given_name = 13;
+
+  // Family name.
+  string family_name = 14;
+
+  // Raw JWT string (for audit).
+  string raw_jwt = 15;
+}
+
+// UserInfo represents the OIDC UserInfo endpoint response.
+message UserInfo {
+  // Subject.
+  string sub = 1;
+
+  // Name.
+  string name = 2;
+
+  // Given name.
+  string given_name = 3;
+
+  // Family name.
+  string family_name = 4;
+
+  // Middle name.
+  string middle_name = 5;
+
+  // Nickname.
+  string nickname = 6;
+
+  // Preferred username.
+  string preferred_username = 7;
+
+  // Profile URL.
+  string profile = 8;
+
+  // Picture URL.
+  string picture = 9;
+
+  // Website.
+  string website = 10;
+
+  // Email.
+  string email = 11;
+
+  // Email verified.
+  bool email_verified = 12;
+
+  // Gender.
+  string gender = 13;
+
+  // Birthdate (YYYY-MM-DD).
+  string birthdate = 14;
+
+  // Zoneinfo (IANA time zone).
+  string zoneinfo = 15;
+
+  // Locale (BCP47).
+  string locale = 16;
+
+  // Phone number.
+  string phone_number = 17;
+
+  // Phone number verified.
+  bool phone_number_verified = 18;
+
+  // Address.
+  AddressClaim address = 19;
+
+  // Updated at (Unix timestamp).
+  int64 updated_at = 20;
+}
+
+message AddressClaim {
+  string formatted = 1;
+  string street_address = 2;
+  string locality = 3;
+  string region = 4;
+  string postal_code = 5;
+  string country = 6;
+}

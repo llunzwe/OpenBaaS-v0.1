@@ -1,0 +1,27 @@
+# Bridge Proxy Service — ClusterIP with gRPC and HTTP checkpoint ports
+# Improvement 4.4: Bridge Resilience — round-robin load balancing across replicas
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bridge-proxy
+  namespace: bridge
+  labels:
+    app: bridge-proxy
+spec:
+  type: ClusterIP
+  selector:
+    app: bridge-proxy
+  ports:
+    - name: grpc
+      port: 50052
+      targetPort: grpc
+      protocol: TCP
+    - name: http-checkpoint
+      port: 8081
+      targetPort: http-checkpoint
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

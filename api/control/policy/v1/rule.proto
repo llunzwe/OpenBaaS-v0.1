@@ -1,0 +1,410 @@
+syntax = "proto3";
+
+package control.policy.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/policy/v1;policyv1";
+
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Rule Types
+// ============================================================================
+
+enum RuleType {
+  RULE_TYPE_UNSPECIFIED = 0;
+  RULE_TYPE_RATE_LIMIT = 1;
+  RULE_TYPE_VALUE_THRESHOLD = 2;
+  RULE_TYPE_GEOGRAPHIC = 3;
+  RULE_TYPE_TEMPORAL = 4;
+  RULE_TYPE_SANCTIONS = 5;
+  RULE_TYPE_PAYLOAD_SIZE = 6;
+  RULE_TYPE_COUNTERPARTY = 7;
+  RULE_TYPE_FUNCTION = 8;
+  RULE_TYPE_READ_SET_PATTERN = 9;
+  RULE_TYPE_WRITE_SET_SIZE = 10;
+  RULE_TYPE_ENDORSEMENT_POLICY = 11;
+  RULE_TYPE_COLLECTION_ACCESS = 12;
+  RULE_TYPE_PRIVATE_DATA_CONTENT = 13;
+}
+
+enum DecisionResult {
+  DECISION_RESULT_UNSPECIFIED = 0;
+  DECISION_RESULT_ALLOW = 1;
+  DECISION_RESULT_DENY = 2;
+  DECISION_RESULT_ESCALATE = 3;
+}
+
+// ============================================================================
+// Policy Rule
+// ============================================================================
+
+message PolicyRule {
+  string id = 1;
+  string tenant_id = 2;
+  RuleType rule_type = 3;
+  string name = 4;
+  string description = 5;
+  int32 priority = 6;
+  bool active = 7;
+  RuleConfiguration configuration = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string created_by = 11;
+  string updated_by = 12;
+  string channel_id = 13;
+  string chaincode_id = 14;
+}
+
+// ============================================================================
+// Rule Configuration (expanded with new rule types)
+// ============================================================================
+
+message RuleConfiguration {
+  oneof config {
+    RateLimitConfig rate_limit = 1;
+    ValueThresholdConfig value_threshold = 2;
+    GeographicConfig geographic = 3;
+    TemporalConfig temporal = 4;
+    SanctionsConfig sanctions = 5;
+    PayloadSizeConfig payload_size = 6;
+    CounterpartyConfig counterparty = 7;
+    FunctionWhitelistConfig function_whitelist = 8;
+    ReadSetPatternConfig read_set_pattern = 9;
+    WriteSetSizeConfig write_set_size = 10;
+    EndorsementPolicyConfig endorsement_policy = 11;
+    CollectionAccessConfig collection_access = 12;
+    PrivateDataContentConfig private_data_content = 13;
+  }
+}
+
+message RateLimitConfig {
+  uint64 max_requests = 1;
+  uint64 window_seconds = 2;
+  string scope = 3;
+  uint64 burst_size = 4;
+  RateLimitScope limit_scope = 5;
+}
+
+enum RateLimitScope {
+  RATE_LIMIT_SCOPE_UNSPECIFIED = 0;
+  RATE_LIMIT_SCOPE_GLOBAL = 1;
+  RATE_LIMIT_SCOPE_TENANT = 2;
+  RATE_LIMIT_SCOPE_IDENTITY = 3;
+  RATE_LIMIT_SCOPE_CHANNEL = 4;
+  RATE_LIMIT_SCOPE_CHAINCODE = 5;
+  RATE_LIMIT_SCOPE_FUNCTION = 6;
+}
+
+message ValueThresholdConfig {
+  string currency_code = 1;
+  uint64 max_amount = 2;
+  uint64 daily_cumulative_limit = 3;
+  bool block_on_exceed = 4;
+  bool alert_on_exceed = 5;
+  string amount_field_path = 6; // JSON path to amount in payload
+}
+
+message GeographicConfig {
+  repeated string allowed_country_codes = 1;
+  repeated string blocked_country_codes = 2;
+  bool default_deny = 3;
+  bool check_origin_ip = 4;
+  bool check_endorser_location = 5;
+  repeated string allowed_regions = 6;
+  double max_radius_km = 7;
+}
+
+message TemporalConfig {
+  repeated string allowed_days = 1;
+  string start_time = 2;
+  string end_time = 3;
+  string timezone = 4;
+  bool allow_holidays = 5;
+  repeated string blocked_dates = 6;
+}
+
+message SanctionsConfig {
+  repeated string lists_to_check = 1;
+  bool block_on_match = 2;
+  bool alert_only = 3;
+  uint32 match_confidence_threshold = 4;
+  bool check_aliases = 5;
+  bool fuzzy_matching = 6;
+  repeated string identifier_fields = 7;
+}
+
+message PayloadSizeConfig {
+  uint64 max_bytes = 1;
+  uint64 max_transient_bytes = 2;
+}
+
+message CounterpartyConfig {
+  repeated string allowed_msp_ids = 1;
+  bool same_tenant_only = 2;
+  repeated string blocked_msp_ids = 3;
+  bool require_mutual_membership = 4;
+}
+
+message FunctionWhitelistConfig {
+  repeated string allowed_functions = 1;
+  repeated string blocked_functions = 2;
+  bool default_deny = 3;
+  bool require_exact_match = 4;
+}
+
+// ============================================================================
+// New Rule Configurations
+// ============================================================================
+
+message ReadSetPatternConfig {
+  repeated string denied_key_patterns = 1;
+  repeated string allowed_key_patterns = 2;
+  bool default_deny = 3;
+  map<string, string> namespace_restrictions = 4;
+  bool check_private_data_reads = 5;
+}
+
+message WriteSetSizeConfig {
+  uint64 max_keys = 1;
+  uint64 max_total_value_bytes = 2;
+  uint64 max_delete_count = 3;
+  uint64 max_namespace_count = 4;
+}
+
+message EndorsementPolicyConfig {
+  uint32 min_endorser_count = 1;
+  repeated string required_msp_ids = 2;
+  repeated string forbidden_msp_ids = 3;
+  bool require_majority = 4;
+  bool require_diverse_organizations = 5;
+  uint32 min_unique_organizations = 6;
+}
+
+message CollectionAccessConfig {
+  map<string, CollectionAccessRule> namespace_collections = 1;
+}
+
+message CollectionAccessRule {
+  repeated string allowed_collections = 1;
+  repeated string denied_collections = 2;
+  bool default_deny = 3;
+}
+
+message PrivateDataContentConfig {
+  repeated string allowed_fields = 1;
+  repeated string denied_fields = 2;
+  bool require_field_encryption = 3;
+  uint64 max_field_size_bytes = 4;
+}
+
+// ============================================================================
+// Policy Set
+// ============================================================================
+
+message PolicySet {
+  string tenant_id = 1;
+  int64 version = 2;
+  repeated string rule_ids = 3;
+  google.protobuf.Timestamp activated_at = 4;
+  string activated_by = 5;
+  bytes policy_set_hash = 6;
+  string channel_id = 7;
+  string chaincode_id = 8;
+}
+
+// ============================================================================
+// Decision (expanded)
+// ============================================================================
+
+message Decision {
+  string id = 1;
+  string tenant_id = 2;
+  string transaction_id = 3;
+  DecisionResult result = 4;
+  string violated_rule_id = 5;
+  string violation_code = 6;
+  string justification = 7;
+  google.protobuf.Timestamp evaluated_at = 8;
+  int64 latency_micros = 9;
+  bool cache_hit = 10;
+  string policy_set_version = 11;
+  bytes decision_hash = 12;
+  string channel_id = 13;
+  string chaincode_id = 14;
+  string function = 15;
+  string evaluated_by = 16;
+  bytes evaluation_context_hash = 17;
+}
+
+// ============================================================================
+// Exception Grant
+// ============================================================================
+
+message ExceptionGrant {
+  string id = 1;
+  string rule_id = 2;
+  string tenant_id = 3;
+  string justification = 4;
+  google.protobuf.Timestamp valid_from = 5;
+  google.protobuf.Timestamp valid_until = 6;
+  string granted_by = 7;
+  bytes authorization_signature = 8;
+  bool active = 9;
+  string transaction_id = 10;
+  string channel_id = 11;
+}
+
+// ============================================================================
+// Sanctions List Entry
+// ============================================================================
+
+message SanctionsListEntry {
+  string id = 1;
+  string identifier = 2;
+  string identifier_type = 3;
+  string list_source = 4;
+  string list_category = 5;
+  string list_version = 6;
+  bool active = 7;
+  bytes identifier_hash = 8;
+  google.protobuf.Timestamp listed_at = 9;
+  google.protobuf.Timestamp delisted_at = 10;
+  map<string, string> metadata = 11;
+}
+
+// ============================================================================
+// Evaluation Metric
+// ============================================================================
+
+message EvaluationMetric {
+  google.protobuf.Timestamp timestamp = 1;
+  string tenant_id = 2;
+  string rule_id = 3;
+  int64 policy_set_version = 4;
+  DecisionResult decision = 5;
+  int64 latency_micros = 6;
+  bool cache_hit = 7;
+  string channel_id = 8;
+  string chaincode_id = 9;
+  string function = 10;
+}
+
+// ============================================================================
+// Rate Limit Window (for sliding window implementation)
+// ============================================================================
+
+message RateLimitWindow {
+  string id = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  string rule_id = 4;
+  string scope_key = 5;
+  uint64 window_start = 6;
+  uint64 window_end = 7;
+  uint64 request_count = 8;
+  uint64 byte_count = 9;
+}
+
+// ============================================================================
+// Value Threshold Ledger (for cumulative tracking)
+// ============================================================================
+
+message ValueThresholdLedger {
+  string id = 1;
+  string tenant_id = 2;
+  string rule_id = 3;
+  string identity_id = 4;
+  string currency_code = 5;
+  uint64 daily_total = 6;
+  string date = 7; // YYYY-MM-DD
+  google.protobuf.Timestamp last_updated = 8;
+}
+
+// ============================================================================
+// Sanctions Match Log
+// ============================================================================
+
+message SanctionsMatchLog {
+  string id = 1;
+  string identifier = 2;
+  string identifier_type = 3;
+  string list_source = 4;
+  string list_version = 5;
+  string matched_transaction_id = 6;
+  string tenant_id = 7;
+  uint32 confidence_score = 8;
+  string match_type = 9;
+  google.protobuf.Timestamp matched_at = 10;
+  bool blocked = 11;
+}
+
+// ============================================================================
+// Emergency Freeze Log
+// ============================================================================
+
+message EmergencyFreezeLog {
+  string id = 1;
+  string freeze_id = 2;
+  string scope = 3;
+  string scope_id = 4;
+  string reason = 5;
+  string authorized_by = 6;
+  google.protobuf.Timestamp effective_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  google.protobuf.Timestamp lifted_at = 9;
+  string lifted_by = 10;
+  string lift_reason = 11;
+}
+
+// ============================================================================
+// Policy Evaluation Context
+// ============================================================================
+
+message PolicyEvaluationContext {
+  string id = 1;
+  string tenant_id = 2;
+  string transaction_id = 3;
+  bytes transaction_envelope = 4;
+  bytes read_write_set = 5;
+  map<string, bytes> transient_map = 6;
+  bytes proposal_response_payload = 7;
+  repeated PolicyEndorsementDetail endorsements = 8;
+  common.v1.Certificate creator_certificate = 9;
+  string creator_msp_id = 10;
+  string creator_ou = 11;
+  string creator_department = 12;
+  map<string, string> creator_attributes = 13;
+  string channel_id = 14;
+  string chaincode_id = 15;
+  string function = 16;
+  repeated bytes args = 17;
+  google.protobuf.Timestamp created_at = 18;
+}
+
+message PolicyEndorsementDetail {
+  string msp_id = 1;
+  bool valid = 2;
+  bytes response = 3;
+  bytes signature = 4;
+  uint64 latency_ms = 5;
+}
+
+// ============================================================================
+// Sanctions List Source
+// ============================================================================
+
+message SanctionsListSource {
+  string id = 1;
+  string list_source = 2;
+  string list_name = 3;
+  string list_category = 4;
+  string url = 5;
+  string format = 6;  // CSV, XML, JSON
+  int32 refresh_interval_hours = 7;
+  google.protobuf.Timestamp last_imported_at = 8;
+  string last_import_status = 9;
+  bool active = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}

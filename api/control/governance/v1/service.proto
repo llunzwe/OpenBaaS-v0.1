@@ -1,0 +1,229 @@
+syntax = "proto3";
+
+package control.governance.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/governance/v1;governancev1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Channel Governance Service (DAO-Style Voting)
+// ============================================================================
+// Enables on-chain governance proposals, weighted voting, and
+// automated proposal execution for consortium channels.
+// ============================================================================
+
+service GovernanceService {
+  rpc CreateProposal(CreateProposalRequest) returns (CreateProposalResponse);
+  rpc GetProposal(GetProposalRequest) returns (GetProposalResponse);
+  rpc ListProposals(ListProposalsRequest) returns (ListProposalsResponse);
+  rpc VoteOnProposal(VoteOnProposalRequest) returns (VoteOnProposalResponse);
+  rpc TallyVotes(TallyVotesRequest) returns (TallyVotesResponse);
+  rpc ExecuteProposal(ExecuteProposalRequest) returns (ExecuteProposalResponse);
+  rpc CancelProposal(CancelProposalRequest) returns (CancelProposalResponse);
+  rpc GetVotingPower(GetVotingPowerRequest) returns (GetVotingPowerResponse);
+}
+
+message CreateProposalRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string title = 3;
+  string description = 4;
+  ProposalType proposal_type = 5;
+  bytes proposal_payload = 6; // Serialized config update or policy change
+  google.protobuf.Timestamp voting_deadline = 7;
+  google.protobuf.Timestamp execution_delay = 8;
+  uint64 min_voting_power_required = 9;
+  double min_approval_percentage = 10;
+}
+
+message CreateProposalResponse {
+  oneof response {
+    GovernanceProposal proposal = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetProposalRequest {
+  common.v1.RequestContext context = 1;
+  string proposal_id = 2;
+}
+
+message GetProposalResponse {
+  oneof response {
+    GovernanceProposal proposal = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListProposalsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  ProposalStatus filter_status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListProposalsResponse {
+  repeated GovernanceProposal proposals = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message VoteOnProposalRequest {
+  common.v1.RequestContext context = 1;
+  string proposal_id = 2;
+  VoteChoice choice = 3;
+  string justification = 4;
+  bytes voter_signature = 5;
+}
+
+message VoteOnProposalResponse {
+  oneof response {
+    VoteRecord vote = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TallyVotesRequest {
+  common.v1.RequestContext context = 1;
+  string proposal_id = 2;
+}
+
+message TallyVotesResponse {
+  oneof response {
+    VoteTally tally = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ExecuteProposalRequest {
+  common.v1.RequestContext context = 1;
+  string proposal_id = 2;
+  bytes authorization_signature = 3;
+}
+
+message ExecuteProposalResponse {
+  oneof response {
+    ProposalExecutionResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CancelProposalRequest {
+  common.v1.RequestContext context = 1;
+  string proposal_id = 2;
+  string reason = 3;
+}
+
+message CancelProposalResponse {
+  oneof response {
+    GovernanceProposal proposal = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetVotingPowerRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+}
+
+message GetVotingPowerResponse {
+  oneof response {
+    VotingPower power = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// Types
+
+enum ProposalType {
+  PROPOSAL_TYPE_UNSPECIFIED = 0;
+  PROPOSAL_TYPE_CONFIG_UPDATE = 1;
+  PROPOSAL_TYPE_POLICY_CHANGE = 2;
+  PROPOSAL_TYPE_MEMBER_ADD = 3;
+  PROPOSAL_TYPE_MEMBER_REMOVE = 4;
+  PROPOSAL_TYPE_CHANNEL_UPGRADE = 5;
+  PROPOSAL_TYPE_EMERGENCY_HALT = 6;
+  PROPOSAL_TYPE_FUND_ALLOCATION = 7;
+}
+
+enum ProposalStatus {
+  PROPOSAL_STATUS_UNSPECIFIED = 0;
+  PROPOSAL_STATUS_DRAFT = 1;
+  PROPOSAL_STATUS_ACTIVE = 2;
+  PROPOSAL_STATUS_PASSED = 3;
+  PROPOSAL_STATUS_REJECTED = 4;
+  PROPOSAL_STATUS_EXECUTED = 5;
+  PROPOSAL_STATUS_CANCELLED = 6;
+  PROPOSAL_STATUS_EXPIRED = 7;
+}
+
+enum VoteChoice {
+  VOTE_CHOICE_UNSPECIFIED = 0;
+  VOTE_CHOICE_YES = 1;
+  VOTE_CHOICE_NO = 2;
+  VOTE_CHOICE_ABSTAIN = 3;
+}
+
+message GovernanceProposal {
+  string id = 1;
+  string channel_id = 2;
+  string title = 3;
+  string description = 4;
+  ProposalType proposal_type = 5;
+  bytes proposal_payload = 6;
+  ProposalStatus status = 7;
+  string proposer_msp_id = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp voting_deadline = 10;
+  google.protobuf.Timestamp execution_delay = 11;
+  uint64 total_voting_power = 12;
+  uint64 min_voting_power_required = 13;
+  double min_approval_percentage = 14;
+  bytes execution_result = 15;
+  google.protobuf.Timestamp executed_at = 16;
+  google.protobuf.Timestamp cancelled_at = 17;
+}
+
+message VoteRecord {
+  string id = 1;
+  string proposal_id = 2;
+  string voter_msp_id = 3;
+  VoteChoice choice = 4;
+  uint64 voting_power = 5;
+  string justification = 6;
+  bytes voter_signature = 7;
+  google.protobuf.Timestamp voted_at = 8;
+}
+
+message VoteTally {
+  string proposal_id = 1;
+  uint64 yes_votes = 2;
+  uint64 no_votes = 3;
+  uint64 abstain_votes = 4;
+  uint64 total_votes_cast = 5;
+  uint64 total_voting_power = 6;
+  double yes_percentage = 7;
+  bool quorum_reached = 8;
+  bool threshold_reached = 9;
+  google.protobuf.Timestamp tallied_at = 10;
+}
+
+message ProposalExecutionResult {
+  string proposal_id = 1;
+  bool success = 2;
+  string transaction_id = 3;
+  uint64 block_number = 4;
+  string error_message = 5;
+  google.protobuf.Timestamp executed_at = 6;
+}
+
+message VotingPower {
+  string msp_id = 1;
+  uint64 voting_power = 2;
+  string power_source = 3; // stake, membership, delegation
+  google.protobuf.Timestamp calculated_at = 4;
+}

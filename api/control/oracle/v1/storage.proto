@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package control.oracle.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/oracle/v1;oraclev1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Oracle Gateway Storage Types
+// ============================================================================
+// These types correspond to database tables that lacked protobuf definitions.
+// ============================================================================
+
+// SourceHealthCheck records periodic health checks of oracle sources.
+message SourceHealthCheck {
+  string check_id = 1;
+  string source_id = 2;
+  string status = 3;  // HEALTHY, DEGRADED, UNREACHABLE
+  int64 latency_ms = 4;
+  string error_message = 5;
+  google.protobuf.Timestamp checked_at = 6;
+}
+
+// OracleScheduledJob represents a recurring oracle data push/pull job.
+message OracleScheduledJob {
+  string job_id = 1;
+  string source_id = 2;
+  string job_name = 3;
+  string job_type = 4;  // PUSH, PULL, TRANSFORM, CLEANUP
+  string cron_expression = 5;
+  int64 interval_seconds = 6;
+  map<string, string> payload_template = 7;
+  string target_channel = 8;
+  string target_chaincode = 9;
+  bool active = 10;
+  google.protobuf.Timestamp last_run_at = 11;
+  string last_run_status = 12;
+  google.protobuf.Timestamp next_run_at = 13;
+  int32 run_count = 14;
+  int32 failure_count = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+// OracleConsensusVote records a vote in multi-source oracle consensus.
+message OracleConsensusVote {
+  string vote_id = 1;
+  string consensus_id = 2;
+  string source_id = 3;
+  string payload_id = 4;
+  bytes vote_value = 5;
+  bytes vote_hash = 6;
+  double weight = 7;
+  bool accepted = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+// OracleWebhookSubscription records oracle-specific webhook endpoints.
+message OracleWebhookSubscription {
+  string subscription_id = 1;
+  string source_id = 2;
+  string tenant_id = 3;
+  string name = 4;
+  string url = 5;
+  bytes secret_hash = 6;
+  repeated string event_types = 7;
+  bool active = 8;
+  int32 delivery_count = 9;
+  int32 failure_count = 10;
+  google.protobuf.Timestamp last_delivered_at = 11;
+  google.protobuf.Timestamp last_failure_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}

@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+import "data/fabric/v1/config.proto";
+import "data/fabric/v1/query.proto";
+
+// ============================================================================
+// Fabric Discovery Service Types
+// ============================================================================
+// The Discovery service enables dynamic peer and endorsement discovery.
+// These types map to Hyperledger Fabric's discovery protobufs but are
+// simplified for the BaaS control plane.
+// ============================================================================
+
+// DiscoveryRequest is sent by a client to discover network topology,
+// endorsement policies, and chaincode interests.
+message DiscoveryRequest {
+  // The MSP ID of the requesting identity.
+  string msp_id = 1;
+
+  // The channel to discover.
+  string channel_id = 2;
+
+  // What to discover.
+  repeated DiscoveryType queries = 3;
+
+  // Authentication: serialized Identity message.
+  bytes identity = 4;
+
+  // Timestamp to prevent replay attacks.
+  google.protobuf.Timestamp timestamp = 5;
+}
+
+// DiscoveryType enumerates the kinds of discovery queries.
+enum DiscoveryType {
+  DISCOVERY_TYPE_UNSPECIFIED = 0;
+
+  // Local peer membership: which peers are in the same MSP.
+  DISCOVERY_TYPE_PEER_MEMBERSHIP = 1;
+
+  // Chaincode endorsement: which peers can endorse a given chaincode.
+  DISCOVERY_TYPE_CHAINCODE_ENDORSEMENT = 2;
+
+  // Channel config: current channel configuration.
+  DISCOVERY_TYPE_CHANNEL_CONFIG = 3;
+}
+
+// DiscoveryResponse contains the results of a discovery query.
+message DiscoveryResponse {
+  // Results keyed by query type.
+  map<string, DiscoveryResult> results = 1;
+
+  // Error message if discovery failed.
+  string error = 2;
+}
+
+// DiscoveryResult is a union of possible discovery results.
+message DiscoveryResult {
+  oneof result {
+    PeerMembershipResult peer_membership = 1;
+    EndorsementDescriptor endorsement_descriptor = 2;
+    ChannelConfigSnapshot channel_config = 3;
+  }
+}
+
+// PeerMembershipResult lists peers known to the discovery service.
+message PeerMembershipResult {
+  // Peers grouped by MSP ID.
+  map<string, PeerGroup> peers_by_msp = 1;
+}
+
+// PeerGroup is a collection of peers belonging to the same MSP.
+message PeerGroup {
+  repeated PeerInfo peers = 1;
+}
+
+// PeerInfo is imported from data.fabric.v1 (query.proto).
+// See data.fabric.v1.PeerInfo for the canonical definition.
+
+// EndorsementDescriptor describes which peers are required to endorse
+// a transaction for a given chaincode.
+message EndorsementDescriptor {
+  // The chaincode name.
+  string chaincode_name = 1;
+
+  // Endorsement policy as a human-readable string.
+  string policy_string = 2;
+
+  // Groups of peers that can satisfy the endorsement policy.
+  // At least one peer from each group must endorse.
+  repeated EndorsementGroup groups = 3;
+}
+
+// EndorsementGroup is a set of peers that are equivalent for endorsement.
+message EndorsementGroup {
+  // Peers in this group (any one can satisfy this group's requirement).
+  repeated PeerInfo peers = 1;
+
+  // MSP ID constraint: all peers in this group must belong to this MSP.
+  string msp_id = 2;
+}
+
+// ChaincodeInterest describes which chaincodes a client intends to invoke
+// and is used by the discovery service to compute endorsement descriptors.
+message ChaincodeInterest {
+  // The chaincodes of interest.
+  repeated ChaincodeCall chaincodes = 1;
+}
+
+// ChaincodeCall identifies a chaincode and collection for discovery.
+message ChaincodeCall {
+  // Chaincode name.
+  string name = 1;
+
+  // Collection names if private data is used.
+  repeated string collection_names = 2;
+
+  // Whether this is a no-private-data call.
+  bool no_private_reads = 3;
+}

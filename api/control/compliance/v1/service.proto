@@ -1,0 +1,340 @@
+syntax = "proto3";
+
+package control.compliance.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/compliance/v1;compliancev1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/compliance/v1/report.proto";
+import "google/protobuf/timestamp.proto";
+
+service ComplianceEngineService {
+  rpc GenerateReport(GenerateReportRequest) returns (GenerateReportResponse);
+  rpc GetReport(GetReportRequest) returns (GetReportResponse);
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse);
+  rpc DownloadReport(DownloadReportRequest) returns (stream DownloadReportResponse);
+
+  rpc AttestReport(AttestReportRequest) returns (AttestReportResponse);
+  rpc VerifyAttestation(VerifyAttestationRequest) returns (VerifyAttestationResponse);
+
+  rpc GetMirrorBlock(GetMirrorBlockRequest) returns (GetMirrorBlockResponse);
+  rpc ListMirrorBlocks(ListMirrorBlocksRequest) returns (ListMirrorBlocksResponse);
+  rpc GetMirrorTransaction(GetMirrorTransactionRequest) returns (GetMirrorTransactionResponse);
+  rpc ListMirrorTransactions(ListMirrorTransactionsRequest) returns (ListMirrorTransactionsResponse);
+  rpc GetMirrorState(GetMirrorStateRequest) returns (GetMirrorStateResponse);
+  rpc ListMirrorStateWrites(ListMirrorStateWritesRequest) returns (ListMirrorStateWritesResponse);
+  rpc ListMirrorChaincodeEvents(ListMirrorChaincodeEventsRequest) returns (ListMirrorChaincodeEventsResponse);
+
+  rpc ListAnomalies(ListAnomaliesRequest) returns (ListAnomaliesResponse);
+  rpc GetAnomaly(GetAnomalyRequest) returns (GetAnomalyResponse);
+  rpc AcknowledgeAnomaly(AcknowledgeAnomalyRequest) returns (AcknowledgeAnomalyResponse);
+
+  rpc SubmitRegulatorySubmission(SubmitRegulatorySubmissionRequest) returns (SubmitRegulatorySubmissionResponse);
+  rpc GetRegulatorySubmission(GetRegulatorySubmissionRequest) returns (GetRegulatorySubmissionResponse);
+
+  rpc GetArchiveStatus(GetArchiveStatusRequest) returns (GetArchiveStatusResponse);
+  rpc RequestArchive(RequestArchiveRequest) returns (RequestArchiveResponse);
+
+  rpc GetMirrorHealth(GetMirrorHealthRequest) returns (GetMirrorHealthResponse);
+}
+
+message GenerateReportRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  ReportType report_type = 3;
+  string title = 4;
+  google.protobuf.Timestamp period_start = 5;
+  google.protobuf.Timestamp period_end = 6;
+  ReportFormat format = 7;
+  map<string, string> parameters = 8;
+}
+
+message GenerateReportResponse {
+  oneof result {
+    GenerateReportSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GenerateReportSuccess {
+  Report report = 1;
+  string generation_task_id = 2;
+}
+
+message GetReportRequest {
+  common.v1.RequestContext context = 1;
+  string report_id = 2;
+}
+
+message GetReportResponse {
+  oneof result {
+    GetReportSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetReportSuccess {
+  Report report = 1;
+  Attestation attestation = 2;
+}
+
+message ListReportsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  ReportType report_type = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListReportsResponse {
+  repeated Report reports = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message DownloadReportRequest {
+  common.v1.RequestContext context = 1;
+  string report_id = 2;
+}
+
+message DownloadReportResponse {
+  bytes chunk = 1;
+}
+
+message AttestReportRequest {
+  common.v1.RequestContext context = 1;
+  string report_id = 2;
+}
+
+message AttestReportResponse {
+  oneof result {
+    Attestation attestation = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message VerifyAttestationRequest {
+  common.v1.RequestContext context = 1;
+  string attestation_id = 2;
+}
+
+message VerifyAttestationResponse {
+  oneof result {
+    VerifyAttestationSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message VerifyAttestationSuccess {
+  bool valid = 1;
+  string blockchain_tx_id = 2;
+  uint64 block_number = 3;
+  bytes computed_hash = 4;
+  bytes stored_hash = 5;
+}
+
+message GetMirrorBlockRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 block_number = 3;
+}
+
+message GetMirrorBlockResponse {
+  oneof result {
+    MirrorBlock block = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListMirrorBlocksRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 start_block = 3;
+  uint64 end_block = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListMirrorBlocksResponse {
+  repeated MirrorBlock blocks = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetMirrorTransactionRequest {
+  common.v1.RequestContext context = 1;
+  string transaction_id = 2;
+}
+
+message GetMirrorTransactionResponse {
+  oneof result {
+    MirrorTransaction transaction = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListMirrorTransactionsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListMirrorTransactionsResponse {
+  repeated MirrorTransaction transactions = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetMirrorStateRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string key = 4;
+}
+
+message GetMirrorStateResponse {
+  oneof result {
+    MirrorStateWrite state = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListMirrorStateWritesRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string key_prefix = 4;
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  common.v1.Pagination pagination = 7;
+}
+
+message ListMirrorStateWritesResponse {
+  repeated MirrorStateWrite writes = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ListMirrorChaincodeEventsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string event_name = 4;
+  google.protobuf.Timestamp start_time = 5;
+  google.protobuf.Timestamp end_time = 6;
+  common.v1.Pagination pagination = 7;
+}
+
+message ListMirrorChaincodeEventsResponse {
+  repeated MirrorChaincodeEvent events = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ListAnomaliesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  AnomalyType filter_type = 3;
+  common.v1.SeverityLevel min_severity = 4;
+  bool unresolved_only = 5;
+  google.protobuf.Timestamp since = 6;
+  common.v1.Pagination pagination = 7;
+}
+
+message ListAnomaliesResponse {
+  repeated Anomaly anomalies = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetAnomalyRequest {
+  common.v1.RequestContext context = 1;
+  string anomaly_id = 2;
+}
+
+message GetAnomalyResponse {
+  oneof result {
+    Anomaly anomaly = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message AcknowledgeAnomalyRequest {
+  common.v1.RequestContext context = 1;
+  string anomaly_id = 2;
+  string resolution_notes = 3;
+  bool false_positive = 4;
+}
+
+message AcknowledgeAnomalyResponse {
+  oneof result {
+    Anomaly anomaly = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SubmitRegulatorySubmissionRequest {
+  common.v1.RequestContext context = 1;
+  string report_id = 2;
+  string regulator_code = 3;
+  string submission_method = 4;
+}
+
+message SubmitRegulatorySubmissionResponse {
+  oneof result {
+    RegulatorySubmission submission = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetRegulatorySubmissionRequest {
+  common.v1.RequestContext context = 1;
+  string submission_id = 2;
+}
+
+message GetRegulatorySubmissionResponse {
+  oneof result {
+    RegulatorySubmission submission = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetArchiveStatusRequest {
+  common.v1.RequestContext context = 1;
+  string table_name = 2;
+}
+
+message GetArchiveStatusResponse {
+  repeated DataArchiveRecord archives = 1;
+}
+
+message RequestArchiveRequest {
+  common.v1.RequestContext context = 1;
+  string table_name = 2;
+  google.protobuf.Timestamp archive_before = 3;
+}
+
+message RequestArchiveResponse {
+  oneof result {
+    RequestArchiveSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RequestArchiveSuccess {
+  string archive_job_id = 1;
+  google.protobuf.Timestamp scheduled_at = 2;
+}
+
+message GetMirrorHealthRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+}
+
+message GetMirrorHealthResponse {
+  string channel_id = 1;
+  uint64 last_mirrored_block = 2;
+  uint64 current_ledger_block = 3;
+  int64 lag_blocks = 4;
+  google.protobuf.Timestamp last_synced_at = 5;
+  bool healthy = 6;
+}

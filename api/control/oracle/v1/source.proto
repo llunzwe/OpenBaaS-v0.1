@@ -1,0 +1,207 @@
+syntax = "proto3";
+
+package control.oracle.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/oracle/v1;oraclev1";
+
+import "google/protobuf/timestamp.proto";
+
+enum OracleSourceType {
+  ORACLE_SOURCE_TYPE_UNSPECIFIED = 0;
+  ORACLE_SOURCE_TYPE_PAYMENT = 1;
+  ORACLE_SOURCE_TYPE_MARKET_DATA = 2;
+  ORACLE_SOURCE_TYPE_IOT = 3;
+  ORACLE_SOURCE_TYPE_KYC = 4;
+  ORACLE_SOURCE_TYPE_WEATHER = 5;
+  ORACLE_SOURCE_TYPE_LEGAL = 6;
+}
+
+enum OracleSourceStatus {
+  ORACLE_SOURCE_STATUS_UNSPECIFIED = 0;
+  ORACLE_SOURCE_STATUS_ACTIVE = 1;
+  ORACLE_SOURCE_STATUS_SUSPENDED = 2;
+  ORACLE_SOURCE_STATUS_REVOKED = 3;
+  ORACLE_SOURCE_STATUS_PENDING_VERIFICATION = 4;
+}
+
+enum SignatureScheme {
+  SIGNATURE_SCHEME_UNSPECIFIED = 0;
+  SIGNATURE_SCHEME_HMAC_SHA256 = 1;
+  SIGNATURE_SCHEME_ECDSA_P256 = 2;
+  SIGNATURE_SCHEME_ECDSA_P384 = 3;
+  SIGNATURE_SCHEME_ED25519 = 4;
+}
+
+message OracleSource {
+  string id = 1;
+  string name = 2;
+  string endpoint = 3;
+  OracleSourceType source_type = 4;
+  bytes public_key = 5;
+  OracleSourceStatus status = 6;
+  SignatureScheme signature_scheme = 7;
+  uint64 rate_limit_per_second = 8;
+  google.protobuf.Timestamp registered_at = 9;
+  google.protobuf.Timestamp last_heartbeat = 10;
+  string registered_by = 11;
+  string description = 12;
+  repeated string authorized_channels = 13;
+  repeated string authorized_chaincodes = 14;
+}
+
+message SequenceLedger {
+  string source_id = 1;
+  string channel_id = 2;
+  int64 last_sequence = 3;
+  bytes last_payload_hash = 4;
+  google.protobuf.Timestamp last_injected_at = 5;
+  int64 gap_count = 6;
+}
+
+message OraclePayload {
+  string source_id = 1;
+  int64 sequence = 2;
+  string payload_type = 3;
+  bytes payload = 4;
+  bytes signature = 5;
+  google.protobuf.Timestamp timestamp = 6;
+  string correlation_id = 7;
+}
+
+message IngestionLog {
+  string id = 1;
+  string source_id = 2;
+  int64 sequence = 3;
+  IngestionStatus status = 4;
+  string failure_reason = 5;
+  string transaction_id = 6;
+  bytes payload_hash = 7;
+  string target_channel = 8;
+  string target_chaincode = 9;
+  uint64 latency_ms = 10;
+  google.protobuf.Timestamp ingested_at = 11;
+}
+
+enum IngestionStatus {
+  INGESTION_STATUS_UNSPECIFIED = 0;
+  INGESTION_STATUS_SUCCESS = 1;
+  INGESTION_STATUS_FAILED = 2;
+  INGESTION_STATUS_REJECTED = 3;
+  INGESTION_STATUS_DUPLICATE = 4;
+  INGESTION_STATUS_OUT_OF_ORDER = 5;
+}
+
+message SequenceGap {
+  string id = 1;
+  string source_id = 2;
+  string channel_id = 3;
+  int64 expected_sequence = 4;
+  int64 actual_sequence = 5;
+  int64 gap_size = 6;
+  GapStatus status = 7;
+  google.protobuf.Timestamp detected_at = 8;
+  google.protobuf.Timestamp resolved_at = 9;
+  string resolution_type = 10;
+  string resolution_tx_id = 11;
+}
+
+enum GapStatus {
+  GAP_STATUS_UNSPECIFIED = 0;
+  GAP_STATUS_OPEN = 1;
+  GAP_STATUS_RESOLVED = 2;
+  GAP_STATUS_SOURCE_SUSPENDED = 3;
+}
+
+message VerificationFailure {
+  string id = 1;
+  string source_id = 2;
+  int64 sequence = 3;
+  FailureType failure_type = 4;
+  string failure_details = 5;
+  int32 consecutive_count = 6;
+  google.protobuf.Timestamp failed_at = 7;
+}
+
+enum FailureType {
+  FAILURE_TYPE_UNSPECIFIED = 0;
+  FAILURE_TYPE_SIGNATURE_INVALID = 1;
+  FAILURE_TYPE_EXPIRED = 2;
+  FAILURE_TYPE_REPLAY = 3;
+  FAILURE_TYPE_PAYLOAD_TOO_LARGE = 4;
+  FAILURE_TYPE_DECODE_ERROR = 5;
+}
+
+message OutboundRequest {
+  string id = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string transaction_id = 4;
+  string callback_url = 5;
+  bytes request_payload = 6;
+  bytes request_signature = 7;
+  OutboundStatus status = 8;
+  int32 retry_count = 9;
+  google.protobuf.Timestamp next_retry_at = 10;
+  google.protobuf.Timestamp delivered_at = 11;
+  bytes delivery_confirmation = 12;
+  uint64 latency_ms = 13;
+}
+
+enum OutboundStatus {
+  OUTBOUND_STATUS_UNSPECIFIED = 0;
+  OUTBOUND_STATUS_PENDING = 1;
+  OUTBOUND_STATUS_DISPATCHED = 2;
+  OUTBOUND_STATUS_DELIVERED = 3;
+  OUTBOUND_STATUS_FAILED = 4;
+  OUTBOUND_STATUS_CANCELLED = 5;
+}
+
+// ============================================================================
+// Global Oracle Source
+// ============================================================================
+
+message GlobalOracleSource {
+  string id = 1;
+  string name = 2;
+  string endpoint = 3;
+  OracleSourceType source_type = 4;
+  bytes public_key = 5;
+  OracleSourceStatus status = 6;
+  string description = 7;
+  repeated string authorized_channels = 8;
+  repeated string authorized_chaincodes = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  string created_by = 12;
+}
+
+// ============================================================================
+// Oracle Exchange Rate
+// ============================================================================
+
+message OracleExchangeRate {
+  int64 id = 1;
+  string source_id = 2;
+  string from_currency = 3;
+  string to_currency = 4;
+  string rate = 5;  // NUMERIC(36,18) as string
+  google.protobuf.Timestamp timestamp = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+// ============================================================================
+// Oracle Price Feed
+// ============================================================================
+
+message OraclePriceFeed {
+  int64 id = 1;
+  string source_id = 2;
+  string base_asset = 3;
+  string quote_asset = 4;
+  string price = 5;  // NUMERIC(36,18) as string
+  google.protobuf.Timestamp timestamp = 6;
+  google.protobuf.Timestamp block_timestamp = 7;
+  string confidence = 8;  // NUMERIC(5,4) as string
+  string volume_24h = 9;  // NUMERIC(36,18) as string
+  google.protobuf.Timestamp created_at = 10;
+}

@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Chaincode as a Service (CCaaS) Types
+// ============================================================================
+// Fabric 2.4+ supports external chaincode builders where chaincode runs
+// as a separate service (not inside a Docker container on the peer).
+// These types model the CCaaS protocol for the BaaS control plane.
+// ============================================================================
+
+// ChaincodeServer describes an external chaincode server endpoint.
+message ChaincodeServer {
+  // Unique identifier for this chaincode server.
+  string server_id = 1;
+
+  // The chaincode name.
+  string chaincode_name = 2;
+
+  // The chaincode version.
+  string version = 3;
+
+  // Server endpoint (host:port).
+  string address = 4;
+
+  // TLS enabled.
+  bool tls_enabled = 5;
+
+  // Client TLS certificate (PEM) for mTLS.
+  string client_tls_cert_pem = 6;
+
+  // Client TLS key (PEM) for mTLS.
+  string client_tls_key_pem = 7;
+
+  // Root CA certificate (PEM) to verify the server.
+  string root_ca_cert_pem = 8;
+
+  // The server timeout in milliseconds.
+  int64 timeout_ms = 9;
+
+  // Current status.
+  ChaincodeServerStatus status = 10;
+
+  // When the server was registered.
+  google.protobuf.Timestamp registered_at = 11;
+}
+
+enum ChaincodeServerStatus {
+  CHAINCODE_SERVER_STATUS_UNSPECIFIED = 0;
+  CHAINCODE_SERVER_STATUS_PENDING = 1;
+  CHAINCODE_SERVER_STATUS_CONNECTED = 2;
+  CHAINCODE_SERVER_STATUS_DISCONNECTED = 3;
+  CHAINCODE_SERVER_STATUS_ERROR = 4;
+}
+
+// ChaincodeMessage is the message exchanged between peer and external
+// chaincode server during the CCaaS protocol.
+message ChaincodeMessage {
+  // Message type.
+  ChaincodeMessageType type = 1;
+
+  // Timestamp.
+  google.protobuf.Timestamp timestamp = 2;
+
+  // Payload (type-dependent protobuf serialization).
+  bytes payload = 3;
+
+  // Transaction context ID.
+  string txid = 4;
+
+  // Channel ID.
+  string channel_id = 5;
+}
+
+enum ChaincodeMessageType {
+  CHAINCODE_MESSAGE_TYPE_UNSPECIFIED = 0;
+
+  // Lifecycle messages
+  CHAINCODE_MESSAGE_TYPE_REGISTER = 1;
+  CHAINCODE_MESSAGE_TYPE_REGISTERED = 2;
+  CHAINCODE_MESSAGE_TYPE_READY = 3;
+
+  // Transaction messages
+  CHAINCODE_MESSAGE_TYPE_INIT = 4;
+  CHAINCODE_MESSAGE_TYPE_TRANSACTION = 5;
+  CHAINCODE_MESSAGE_TYPE_COMPLETED = 6;
+  CHAINCODE_MESSAGE_TYPE_ERROR = 7;
+
+  // State messages
+  CHAINCODE_MESSAGE_TYPE_GET_STATE = 8;
+  CHAINCODE_MESSAGE_TYPE_PUT_STATE = 9;
+  CHAINCODE_MESSAGE_TYPE_DEL_STATE = 10;
+  CHAINCODE_MESSAGE_TYPE_GET_STATE_BY_RANGE = 11;
+  CHAINCODE_MESSAGE_TYPE_GET_QUERY_RESULT = 12;
+  CHAINCODE_MESSAGE_TYPE_GET_HISTORY_FOR_KEY = 13;
+
+  // Private data messages
+  CHAINCODE_MESSAGE_TYPE_GET_PRIVATE_DATA_HASH = 14;
+  CHAINCODE_MESSAGE_TYPE_GET_STATE_METADATA = 15;
+  CHAINCODE_MESSAGE_TYPE_PUT_STATE_METADATA = 16;
+}
+
+// ChaincodeSupport describes the CCaaS support configuration for a peer.
+message ChaincodeSupport {
+  // Whether external builders are enabled on this peer.
+  bool external_builders_enabled = 1;
+
+  // List of configured external chaincode servers.
+  repeated ChaincodeServer servers = 2;
+
+  // The default execution timeout for external chaincodes (ms).
+  int64 default_execution_timeout_ms = 3;
+
+  // The keepalive interval for CCaaS connections (ms).
+  int64 keepalive_interval_ms = 4;
+
+  // The dial timeout for CCaaS connections (ms).
+  int64 dial_timeout_ms = 5;
+}

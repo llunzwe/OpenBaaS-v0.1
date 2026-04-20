@@ -1,0 +1,341 @@
+syntax = "proto3";
+
+package control.bridge.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/bridge/v1;bridgev1";
+
+import "common/v1/context.proto";
+import "common/v1/fabric_errors.proto";
+
+import "data/fabric/v1/block.proto";
+import "google/protobuf/timestamp.proto";
+
+// BridgeProxyService forwards Control Plane administrative calls to the Data Plane.
+// It is the single gRPC/mTLS boundary between governance and execution.
+service BridgeProxyService {
+  // Channel management
+  rpc CreateChannel(BridgeCreateChannelRequest) returns (BridgeCreateChannelResponse);
+  rpc SubmitConfigUpdate(SubmitConfigUpdateRequest) returns (SubmitConfigUpdateResponse);
+
+  // Chaincode lifecycle
+  rpc InstallChaincode(stream BridgeInstallChaincodeRequest) returns (BridgeInstallChaincodeResponse);
+  rpc ApproveChaincode(BridgeApproveChaincodeRequest) returns (BridgeApproveChaincodeResponse);
+  rpc CommitChaincode(BridgeCommitChaincodeRequest) returns (BridgeCommitChaincodeResponse);
+
+  // Peer management
+  rpc JoinChannel(JoinChannelRequest) returns (JoinChannelResponse);
+
+  // Block events
+  rpc DeliverBlocks(DeliverBlocksRequest) returns (stream DeliverBlocksResponse);
+
+  // Oracle
+  rpc SubmitOracleTransaction(SubmitOracleTransactionRequest) returns (SubmitOracleTransactionResponse);
+
+  // CA
+  rpc GetCRL(BridgeGetCRLRequest) returns (BridgeGetCRLResponse);
+  rpc GetLatestCRL(BridgeGetLatestCRLRequest) returns (BridgeGetLatestCRLResponse);
+
+  // Audit attestation
+  rpc SubmitAuditTransaction(SubmitAuditTransactionRequest) returns (SubmitAuditTransactionResponse);
+
+  // Health
+  rpc GetBridgeHealth(GetBridgeHealthRequest) returns (GetBridgeHealthResponse);
+}
+
+// ============================================================================
+// Structured Error Response
+// ============================================================================
+// DEPRECATED: BridgeErrorDetail is superseded by common.v1.FabricErrorDetail.
+// New RPCs should use FabricErrorDetail. BridgeErrorDetail is retained for
+// backward compatibility with existing clients.
+// Migration: BridgeErrorDetail.code → FabricErrorDetail.fabric_error_code
+//            BridgeErrorDetail.fabric_validation_code → fabric_validation_code
+//            BridgeErrorDetail.peer_responses → peer_responses
+// ============================================================================
+
+message BridgeErrorDetail {
+  BridgeErrorCode code = 1;
+  string message = 2;
+  string fabric_validation_code = 3;
+  bytes fabric_proposal_response = 4;
+  map<string, string> peer_responses = 5;
+  bool retryable = 6;
+  uint64 retry_after_ms = 7;
+  string correlation_id = 8;
+
+  reserved 9 to 15;
+}
+
+enum BridgeErrorCode {
+  BRIDGE_ERROR_UNSPECIFIED = 0;
+  BRIDGE_ERROR_IDENTITY_TRANSLATION_FAILED = 1;
+  BRIDGE_ERROR_MTLS_HANDSHAKE_FAILED = 2;
+  BRIDGE_ERROR_FABRIC_PEER_UNREACHABLE = 3;
+  BRIDGE_ERROR_ENDORSEMENT_POLICY_FAILURE = 4;
+  BRIDGE_ERROR_MVCC_CONFLICT = 5;
+  BRIDGE_ERROR_CHAINCODE_EXECUTION_ERROR = 6;
+  BRIDGE_ERROR_ORDERER_TIMEOUT = 7;
+  BRIDGE_ERROR_INVALID_CHANNEL = 8;
+  BRIDGE_ERROR_INSUFFICIENT_PRIVILEGES = 9;
+  BRIDGE_ERROR_QUORUM_UNAVAILABLE = 10;
+  BRIDGE_ERROR_CONFIG_UPDATE_INVALID = 11;
+  BRIDGE_ERROR_PEER_ALREADY_JOINED = 12;
+  BRIDGE_ERROR_CHAINCODE_ALREADY_INSTALLED = 13;
+}
+
+// ============================================================================
+// Channel
+// ============================================================================
+
+message BridgeCreateChannelRequest {
+  common.v1.RequestContext context = 1;
+  bytes genesis_block = 2;
+}
+
+message BridgeCreateChannelResponse {
+  oneof result {
+    BridgeCreateChannelSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message BridgeCreateChannelSuccess {
+  string channel_id = 1;
+  int64 block_number = 2;
+  bytes block_hash = 3;
+}
+
+message SubmitConfigUpdateRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  bytes config_update_envelope = 3;
+}
+
+message SubmitConfigUpdateResponse {
+  oneof result {
+    SubmitConfigUpdateSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message SubmitConfigUpdateSuccess {
+  int64 block_number = 1;
+  bytes block_hash = 2;
+}
+
+// ============================================================================
+// Chaincode
+// ============================================================================
+
+message BridgeInstallChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string peer_endpoint = 2;
+  bytes package_bytes = 3;
+}
+
+message BridgeInstallChaincodeResponse {
+  oneof result {
+    BridgeInstallChaincodeSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message BridgeInstallChaincodeSuccess {
+  string label = 1;
+  string package_id = 2;
+  string peer_endpoint = 3;
+}
+
+message BridgeApproveChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+  string version = 4;
+  int64 sequence = 5;
+  string package_id = 6;
+  bytes signature = 7;
+}
+
+message BridgeApproveChaincodeResponse {
+  oneof result {
+    BridgeApproveChaincodeSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message BridgeApproveChaincodeSuccess {
+  int64 block_number = 1;
+  bytes block_hash = 2;
+}
+
+message BridgeCommitChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+  string version = 4;
+  int64 sequence = 5;
+  repeated bytes signatures = 6;
+}
+
+message BridgeCommitChaincodeResponse {
+  oneof result {
+    BridgeCommitChaincodeSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message BridgeCommitChaincodeSuccess {
+  int64 block_number = 1;
+  bytes block_hash = 2;
+}
+
+// ============================================================================
+// Peer
+// ============================================================================
+
+message JoinChannelRequest {
+  common.v1.RequestContext context = 1;
+  string peer_endpoint = 2;
+  string channel_id = 3;
+  bytes genesis_block = 4;
+}
+
+message JoinChannelResponse {
+  oneof result {
+    JoinChannelSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message JoinChannelSuccess {
+  int64 block_height = 1;
+}
+
+// ============================================================================
+// Block Events
+// ============================================================================
+
+message DeliverBlocksRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  int64 start_block = 3;
+}
+
+message DeliverBlocksResponse {
+  oneof result {
+    data.fabric.v1.FabricBlock block = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+// ============================================================================
+// Oracle
+// ============================================================================
+
+message SubmitOracleTransactionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  bytes oracle_payload = 3;
+  string source_id = 4;
+  int64 sequence = 5;
+  string target_chaincode = 6;
+}
+
+message SubmitOracleTransactionResponse {
+  oneof result {
+    SubmitOracleTransactionSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message SubmitOracleTransactionSuccess {
+  string transaction_id = 1;
+  int64 block_number = 2;
+}
+
+// ============================================================================
+// CA
+// ============================================================================
+
+message BridgeGetCRLRequest {
+  common.v1.RequestContext context = 1;
+  string msp_id = 2;
+}
+
+message BridgeGetCRLResponse {
+  oneof result {
+    CRLResult crl = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message CRLResult {
+  bytes crl_der = 1;
+  google.protobuf.Timestamp generated_at = 2;
+  google.protobuf.Timestamp next_update = 3;
+  int32 revoked_count = 4;
+}
+
+message BridgeGetLatestCRLRequest {
+  common.v1.RequestContext context = 1;
+  string msp_id = 2;
+}
+
+message BridgeGetLatestCRLResponse {
+  oneof result {
+    CRLResult crl = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+// ============================================================================
+// Audit
+// ============================================================================
+
+message SubmitAuditTransactionRequest {
+  common.v1.RequestContext context = 1;
+  map<string, string> attestation_payload = 2;
+  string audit_type = 3;
+}
+
+message SubmitAuditTransactionResponse {
+  oneof result {
+    SubmitAuditTransactionSuccess success = 1;
+    common.v1.FabricErrorDetail error = 2;
+  }
+}
+
+message SubmitAuditTransactionSuccess {
+  string transaction_id = 1;
+  int64 block_number = 2;
+  bytes block_hash = 3;
+}
+
+// ============================================================================
+// Health
+// ============================================================================
+
+message GetBridgeHealthRequest {}
+
+message GetBridgeHealthResponse {
+  bool healthy = 1;
+  repeated BridgePeerStatus peer_status = 2;
+  repeated BridgeOrdererStatus orderer_status = 3;
+  string current_leader = 4;
+  uint64 pending_transactions = 5;
+}
+
+message BridgePeerStatus {
+  string endpoint = 1;
+  bool reachable = 2;
+  int64 block_height = 3;
+  string msp_id = 4;
+}
+
+message BridgeOrdererStatus {
+  string endpoint = 1;
+  bool reachable = 2;
+  bool is_leader = 3;
+  uint64 raft_term = 4;
+  string msp_id = 5;
+}

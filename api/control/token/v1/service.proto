@@ -1,0 +1,441 @@
+syntax = "proto3";
+
+package control.token.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/token/v1;tokenv1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Token Service (Fungible & Non-Fungible Tokens)
+// ============================================================================
+// Enterprise token standards for permissioned blockchain networks.
+// Supports fungible tokens (ERC-20 equivalent), NFTs (ERC-721),
+// and multi-tokens (ERC-1155) with regulatory compliance hooks.
+// ============================================================================
+
+service TokenService {
+  // Fungible Token Management
+  rpc CreateFungibleToken(CreateFungibleTokenRequest) returns (CreateFungibleTokenResponse);
+  rpc GetFungibleToken(GetFungibleTokenRequest) returns (GetFungibleTokenResponse);
+  rpc ListFungibleTokens(ListFungibleTokensRequest) returns (ListFungibleTokensResponse);
+  rpc MintFungibleToken(MintFungibleTokenRequest) returns (MintFungibleTokenResponse);
+  rpc BurnFungibleToken(BurnFungibleTokenRequest) returns (BurnFungibleTokenResponse);
+  rpc TransferFungibleToken(TransferFungibleTokenRequest) returns (TransferFungibleTokenResponse);
+  rpc GetFungibleBalance(GetFungibleBalanceRequest) returns (GetFungibleBalanceResponse);
+  rpc GetFungibleAllowance(GetFungibleAllowanceRequest) returns (GetFungibleAllowanceResponse);
+  rpc ApproveFungibleSpender(ApproveFungibleSpenderRequest) returns (ApproveFungibleSpenderResponse);
+
+  // NFT Management
+  rpc CreateNFTCollection(CreateNFTCollectionRequest) returns (CreateNFTCollectionResponse);
+  rpc GetNFTCollection(GetNFTCollectionRequest) returns (GetNFTCollectionResponse);
+  rpc MintNFT(MintNFTRequest) returns (MintNFTResponse);
+  rpc TransferNFT(TransferNFTRequest) returns (TransferNFTResponse);
+  rpc BurnNFT(BurnNFTRequest) returns (BurnNFTResponse);
+  rpc GetNFTOwner(GetNFTOwnerRequest) returns (GetNFTOwnerResponse);
+  rpc GetNFTMetadata(GetNFTMetadataRequest) returns (GetNFTMetadataResponse);
+
+  // Regulatory
+  rpc FreezeTokenAccount(FreezeTokenAccountRequest) returns (FreezeTokenAccountResponse);
+  rpc UnfreezeTokenAccount(UnfreezeTokenAccountRequest) returns (UnfreezeTokenAccountResponse);
+  rpc GetTokenTransactionHistory(GetTokenTransactionHistoryRequest) returns (GetTokenTransactionHistoryResponse);
+}
+
+// Fungible Token
+message CreateFungibleTokenRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string token_name = 3;
+  string token_symbol = 4;
+  uint32 decimals = 5;
+  string initial_supply = 6;
+  string max_supply = 7;
+  bool mintable = 8;
+  bool burnable = 9;
+  bool pausable = 10;
+  string regulatory_framework = 11;
+  map<string, string> metadata = 12;
+}
+
+message CreateFungibleTokenResponse {
+  oneof result {
+    FungibleToken token = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetFungibleTokenRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+}
+
+message GetFungibleTokenResponse {
+  oneof result {
+    FungibleToken token = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListFungibleTokensRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListFungibleTokensResponse {
+  repeated FungibleToken tokens = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message MintFungibleTokenRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string to_msp_id = 3;
+  string to_identity_id = 4;
+  string amount = 5;
+  bytes authorization_signature = 6;
+}
+
+message MintFungibleTokenResponse {
+  oneof result {
+    TokenTransaction tx = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BurnFungibleTokenRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string from_msp_id = 3;
+  string from_identity_id = 4;
+  string amount = 5;
+  bytes authorization_signature = 6;
+}
+
+message BurnFungibleTokenResponse {
+  oneof result {
+    TokenTransaction tx = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TransferFungibleTokenRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string from_msp_id = 3;
+  string from_identity_id = 4;
+  string to_msp_id = 5;
+  string to_identity_id = 6;
+  string amount = 7;
+  string memo = 8;
+}
+
+message TransferFungibleTokenResponse {
+  oneof result {
+    TokenTransaction tx = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetFungibleBalanceRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string msp_id = 3;
+  string identity_id = 4;
+}
+
+message GetFungibleBalanceResponse {
+  oneof result {
+    TokenBalance balance = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetFungibleAllowanceRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string owner_msp_id = 3;
+  string owner_identity_id = 4;
+  string spender_msp_id = 5;
+  string spender_identity_id = 6;
+}
+
+message GetFungibleAllowanceResponse {
+  oneof result {
+    TokenAllowance allowance = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ApproveFungibleSpenderRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string spender_msp_id = 3;
+  string spender_identity_id = 4;
+  string amount = 5;
+}
+
+message ApproveFungibleSpenderResponse {
+  oneof result {
+    TokenTransaction tx = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// NFT
+message CreateNFTCollectionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string collection_name = 3;
+  string collection_symbol = 4;
+  string base_uri = 5;
+  bool burnable = 6;
+  bool transferable = 7;
+  string regulatory_framework = 8;
+}
+
+message CreateNFTCollectionResponse {
+  oneof result {
+    NFTCollection collection = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetNFTCollectionRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+}
+
+message GetNFTCollectionResponse {
+  oneof result {
+    NFTCollection collection = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message MintNFTRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+  string token_id = 3;
+  string owner_msp_id = 4;
+  string owner_identity_id = 5;
+  string token_uri = 6;
+  map<string, string> attributes = 7;
+  bytes authorization_signature = 8;
+}
+
+message MintNFTResponse {
+  oneof result {
+    NFTToken token = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TransferNFTRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+  string token_id = 3;
+  string from_msp_id = 4;
+  string from_identity_id = 5;
+  string to_msp_id = 6;
+  string to_identity_id = 7;
+}
+
+message TransferNFTResponse {
+  oneof result {
+    NFTToken token = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BurnNFTRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+  string token_id = 3;
+  bytes authorization_signature = 4;
+}
+
+message BurnNFTResponse {
+  oneof result {
+    NFTToken token = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetNFTOwnerRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+  string token_id = 3;
+}
+
+message GetNFTOwnerResponse {
+  oneof result {
+    NFTOwner owner = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetNFTMetadataRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+  string token_id = 3;
+}
+
+message GetNFTMetadataResponse {
+  oneof result {
+    NFTMetadata metadata = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// Regulatory
+message FreezeTokenAccountRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string msp_id = 3;
+  string identity_id = 4;
+  string reason = 5;
+  bytes authorization_signature = 6;
+}
+
+message FreezeTokenAccountResponse {
+  oneof result {
+    FreezeRecord record = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message UnfreezeTokenAccountRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string msp_id = 3;
+  string identity_id = 4;
+  string reason = 5;
+  bytes authorization_signature = 6;
+}
+
+message UnfreezeTokenAccountResponse {
+  oneof result {
+    FreezeRecord record = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetTokenTransactionHistoryRequest {
+  common.v1.RequestContext context = 1;
+  string token_id = 2;
+  string msp_id = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message GetTokenTransactionHistoryResponse {
+  repeated TokenTransaction transactions = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+// Types
+
+message FungibleToken {
+  string id = 1;
+  string channel_id = 2;
+  string token_name = 3;
+  string token_symbol = 4;
+  uint32 decimals = 5;
+  string total_supply = 6;
+  string max_supply = 7;
+  bool mintable = 8;
+  bool burnable = 9;
+  bool pausable = 10;
+  bool paused = 11;
+  string regulatory_framework = 12;
+  map<string, string> metadata = 13;
+  google.protobuf.Timestamp created_at = 14;
+  string created_by = 15;
+}
+
+message TokenBalance {
+  string token_id = 1;
+  string msp_id = 2;
+  string identity_id = 3;
+  string balance = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message TokenAllowance {
+  string token_id = 1;
+  string owner_msp_id = 2;
+  string owner_identity_id = 3;
+  string spender_msp_id = 4;
+  string spender_identity_id = 5;
+  string amount = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message TokenTransaction {
+  string tx_id = 1;
+  string token_id = 2;
+  string tx_type = 3; // MINT, BURN, TRANSFER, APPROVE
+  string from_msp_id = 4;
+  string from_identity_id = 5;
+  string to_msp_id = 6;
+  string to_identity_id = 7;
+  string amount = 8;
+  string memo = 9;
+  uint64 block_number = 10;
+  google.protobuf.Timestamp committed_at = 11;
+}
+
+message NFTCollection {
+  string id = 1;
+  string channel_id = 2;
+  string collection_name = 3;
+  string collection_symbol = 4;
+  string base_uri = 5;
+  uint64 total_supply = 6;
+  bool burnable = 7;
+  bool transferable = 8;
+  string regulatory_framework = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message NFTToken {
+  string collection_id = 1;
+  string token_id = 2;
+  string owner_msp_id = 3;
+  string owner_identity_id = 4;
+  string token_uri = 5;
+  map<string, string> attributes = 6;
+  google.protobuf.Timestamp minted_at = 7;
+}
+
+message NFTOwner {
+  string collection_id = 1;
+  string token_id = 2;
+  string owner_msp_id = 3;
+  string owner_identity_id = 4;
+  google.protobuf.Timestamp acquired_at = 5;
+}
+
+message NFTMetadata {
+  string collection_id = 1;
+  string token_id = 2;
+  string name = 3;
+  string description = 4;
+  string image_uri = 5;
+  map<string, string> attributes = 6;
+}
+
+message FreezeRecord {
+  string token_id = 1;
+  string msp_id = 2;
+  string identity_id = 3;
+  bool frozen = 4;
+  string reason = 5;
+  string actioned_by = 6;
+  google.protobuf.Timestamp actioned_at = 7;
+}

@@ -1,0 +1,483 @@
+syntax = "proto3";
+
+package control.operations.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/operations/v1;operationsv1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+import "shared/v1/operations.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Operations & SRE Service
+// ============================================================================
+// Orchestrates backups, restores, scheduled jobs, saga execution,
+// failover decisions, and webhook delivery.
+// ============================================================================
+
+service OperationsService {
+  // Backup orchestration
+  rpc CreateBackupPolicy(CreateBackupPolicyRequest) returns (CreateBackupPolicyResponse);
+  rpc GetBackupPolicy(GetBackupPolicyRequest) returns (GetBackupPolicyResponse);
+  rpc ListBackupPolicies(ListBackupPoliciesRequest) returns (ListBackupPoliciesResponse);
+  rpc ExecuteBackup(ExecuteBackupRequest) returns (ExecuteBackupResponse);
+  rpc GetRestorePoint(GetRestorePointRequest) returns (GetRestorePointResponse);
+  rpc ListRestorePoints(ListRestorePointsRequest) returns (ListRestorePointsResponse);
+  rpc ExecuteRestore(ExecuteRestoreRequest) returns (ExecuteRestoreResponse);
+
+  // Scheduled jobs
+  rpc CreateScheduledJob(CreateScheduledJobRequest) returns (CreateScheduledJobResponse);
+  rpc GetScheduledJob(GetScheduledJobRequest) returns (GetScheduledJobResponse);
+  rpc ListScheduledJobs(ListScheduledJobsRequest) returns (ListScheduledJobsResponse);
+  rpc ExecuteScheduledJob(ExecuteScheduledJobRequest) returns (ExecuteScheduledJobResponse);
+  rpc CancelScheduledJob(CancelScheduledJobRequest) returns (CancelScheduledJobResponse);
+
+  // Saga orchestration
+  rpc StartSaga(StartSagaRequest) returns (StartSagaResponse);
+  rpc GetSaga(GetSagaRequest) returns (GetSagaResponse);
+  rpc ListSagas(ListSagasRequest) returns (ListSagasResponse);
+  rpc CompensateSaga(CompensateSagaRequest) returns (CompensateSagaResponse);
+
+  // Failover
+  rpc TriggerFailover(TriggerFailoverRequest) returns (TriggerFailoverResponse);
+  rpc GetFailoverDecision(GetFailoverDecisionRequest) returns (GetFailoverDecisionResponse);
+  rpc ListFailoverDecisions(ListFailoverDecisionsRequest) returns (ListFailoverDecisionsResponse);
+
+  // Webhook delivery
+  rpc RegisterWebhook(RegisterWebhookRequest) returns (RegisterWebhookResponse);
+  rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse);
+  rpc DeliverWebhook(DeliverWebhookRequest) returns (DeliverWebhookResponse);
+
+  // Retention policy
+  rpc CreateRetentionPolicy(CreateRetentionPolicyRequest) returns (CreateRetentionPolicyResponse);
+  rpc GetRetentionPolicy(GetRetentionPolicyRequest) returns (GetRetentionPolicyResponse);
+  rpc ListRetentionPolicies(ListRetentionPoliciesRequest) returns (ListRetentionPoliciesResponse);
+  rpc EnforceRetentionPolicy(EnforceRetentionPolicyRequest) returns (EnforceRetentionPolicyResponse);
+
+  // API request log
+  rpc GetApiRequestLog(GetApiRequestLogRequest) returns (GetApiRequestLogResponse);
+  rpc ListApiRequestLogs(ListApiRequestLogsRequest) returns (ListApiRequestLogsResponse);
+}
+
+// Backup
+message CreateBackupPolicyRequest {
+  common.v1.RequestContext context = 1;
+  shared.v1.BackupPolicy policy = 2;
+}
+
+message CreateBackupPolicyResponse {
+  oneof response {
+    shared.v1.BackupPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetBackupPolicyRequest {
+  common.v1.RequestContext context = 1;
+  string policy_id = 2;
+}
+
+message GetBackupPolicyResponse {
+  oneof response {
+    shared.v1.BackupPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListBackupPoliciesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListBackupPoliciesResponse {
+  repeated shared.v1.BackupPolicy policies = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ExecuteBackupRequest {
+  common.v1.RequestContext context = 1;
+  string policy_id = 2;
+  string triggered_by = 3;
+}
+
+message ExecuteBackupResponse {
+  oneof response {
+    BackupJobResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BackupJobResult {
+  string job_id = 1;
+  string policy_id = 2;
+  string status = 3; // PENDING, IN_PROGRESS, COMPLETED, FAILED
+  string storage_path = 4;
+  int64 size_bytes = 5;
+  bytes checksum = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp completed_at = 8;
+  string error_message = 9;
+}
+
+message GetRestorePointRequest {
+  common.v1.RequestContext context = 1;
+  string restore_point_id = 2;
+}
+
+message GetRestorePointResponse {
+  oneof response {
+    shared.v1.RestorePoint restore_point = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListRestorePointsRequest {
+  common.v1.RequestContext context = 1;
+  string policy_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListRestorePointsResponse {
+  repeated shared.v1.RestorePoint restore_points = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ExecuteRestoreRequest {
+  common.v1.RequestContext context = 1;
+  string restore_point_id = 2;
+  string target_tenant_id = 3;
+  bool validate_only = 4;
+}
+
+message ExecuteRestoreResponse {
+  oneof response {
+    RestoreJobResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RestoreJobResult {
+  string job_id = 1;
+  string restore_point_id = 2;
+  string status = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp completed_at = 5;
+  string error_message = 6;
+  int64 rows_restored = 7;
+}
+
+// Scheduled Jobs
+message CreateScheduledJobRequest {
+  common.v1.RequestContext context = 1;
+  shared.v1.ScheduledJob job = 2;
+}
+
+message CreateScheduledJobResponse {
+  oneof response {
+    shared.v1.ScheduledJob job = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetScheduledJobRequest {
+  common.v1.RequestContext context = 1;
+  string job_id = 2;
+}
+
+message GetScheduledJobResponse {
+  oneof response {
+    shared.v1.ScheduledJob job = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListScheduledJobsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListScheduledJobsResponse {
+  repeated shared.v1.ScheduledJob jobs = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ExecuteScheduledJobRequest {
+  common.v1.RequestContext context = 1;
+  string job_id = 2;
+}
+
+message ExecuteScheduledJobResponse {
+  oneof response {
+    JobExecutionResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message JobExecutionResult {
+  string job_id = 1;
+  string execution_id = 2;
+  string status = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp completed_at = 5;
+  string output = 6;
+  string error_message = 7;
+}
+
+message CancelScheduledJobRequest {
+  common.v1.RequestContext context = 1;
+  string job_id = 2;
+}
+
+message CancelScheduledJobResponse {
+  oneof response {
+    CancelJobSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CancelJobSuccess {
+  string job_id = 1;
+  google.protobuf.Timestamp cancelled_at = 2;
+}
+
+// Saga
+message StartSagaRequest {
+  common.v1.RequestContext context = 1;
+  string saga_type = 2;
+  string tenant_id = 3;
+  repeated SagaStepConfig steps = 4;
+  map<string, string> saga_context = 5;
+}
+
+message SagaStepConfig {
+  int32 step_number = 1;
+  string step_name = 2;
+  string service = 3;
+  string action = 4;
+  string compensation_action = 5;
+  map<string, string> parameters = 6;
+}
+
+message StartSagaResponse {
+  oneof response {
+    shared.v1.SagaState saga = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetSagaRequest {
+  common.v1.RequestContext context = 1;
+  string saga_id = 2;
+}
+
+message GetSagaResponse {
+  oneof response {
+    shared.v1.SagaState saga = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListSagasRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListSagasResponse {
+  repeated shared.v1.SagaState sagas = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message CompensateSagaRequest {
+  common.v1.RequestContext context = 1;
+  string saga_id = 2;
+  string reason = 3;
+}
+
+message CompensateSagaResponse {
+  oneof response {
+    shared.v1.SagaState saga = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// Failover
+message TriggerFailoverRequest {
+  common.v1.RequestContext context = 1;
+  string trigger = 2;
+  string from_site = 3;
+  string to_site = 4;
+  repeated string affected_services = 5;
+  string rationale = 6;
+}
+
+message TriggerFailoverResponse {
+  oneof response {
+    shared.v1.FailoverDecision decision = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetFailoverDecisionRequest {
+  common.v1.RequestContext context = 1;
+  string decision_id = 2;
+}
+
+message GetFailoverDecisionResponse {
+  oneof response {
+    shared.v1.FailoverDecision decision = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListFailoverDecisionsRequest {
+  common.v1.RequestContext context = 1;
+  string from_site = 2;
+  string to_site = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListFailoverDecisionsResponse {
+  repeated shared.v1.FailoverDecision decisions = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+// Webhook
+message RegisterWebhookRequest {
+  common.v1.RequestContext context = 1;
+  shared.v1.WebhookSubscription subscription = 2;
+}
+
+message RegisterWebhookResponse {
+  oneof response {
+    shared.v1.WebhookSubscription subscription = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListWebhooksRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string channel_id = 3;
+  bool active_only = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListWebhooksResponse {
+  repeated shared.v1.WebhookSubscription subscriptions = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message DeliverWebhookRequest {
+  common.v1.RequestContext context = 1;
+  string subscription_id = 2;
+  bytes payload = 3;
+  string event_type = 4;
+}
+
+message DeliverWebhookResponse {
+  oneof response {
+    WebhookDeliveryResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message WebhookDeliveryResult {
+  string subscription_id = 1;
+  bool delivered = 2;
+  int32 http_status = 3;
+  uint64 latency_ms = 4;
+  string error_message = 5;
+  google.protobuf.Timestamp delivered_at = 6;
+}
+
+// Retention
+message CreateRetentionPolicyRequest {
+  common.v1.RequestContext context = 1;
+  shared.v1.DataRetentionPolicy policy = 2;
+}
+
+message CreateRetentionPolicyResponse {
+  oneof response {
+    shared.v1.DataRetentionPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetRetentionPolicyRequest {
+  common.v1.RequestContext context = 1;
+  string policy_id = 2;
+}
+
+message GetRetentionPolicyResponse {
+  oneof response {
+    shared.v1.DataRetentionPolicy policy = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListRetentionPoliciesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  bool active_only = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListRetentionPoliciesResponse {
+  repeated shared.v1.DataRetentionPolicy policies = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message EnforceRetentionPolicyRequest {
+  common.v1.RequestContext context = 1;
+  string policy_id = 2;
+  bool dry_run = 3;
+}
+
+message EnforceRetentionPolicyResponse {
+  oneof response {
+    RetentionEnforcementResult success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RetentionEnforcementResult {
+  string policy_id = 1;
+  int64 rows_archived = 2;
+  int64 rows_deleted = 3;
+  int64 rows_retained = 4;
+  google.protobuf.Timestamp enforced_at = 5;
+}
+
+// API Request Log
+message GetApiRequestLogRequest {
+  common.v1.RequestContext context = 1;
+  string log_id = 2;
+}
+
+message GetApiRequestLogResponse {
+  oneof response {
+    shared.v1.ApiRequestLog log = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListApiRequestLogsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string service_name = 3;
+  google.protobuf.Timestamp start_time = 4;
+  google.protobuf.Timestamp end_time = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListApiRequestLogsResponse {
+  repeated shared.v1.ApiRequestLog logs = 1;
+  common.v1.PaginationResponse pagination = 2;
+}

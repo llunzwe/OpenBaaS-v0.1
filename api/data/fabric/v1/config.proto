@@ -1,0 +1,277 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+// ============================================================================
+// Fabric Configuration Primitives
+// Based on Hyperledger Fabric common.Config and common.ConfigUpdate
+// ============================================================================
+
+// Config represents the full channel configuration.
+// It is a hierarchical tree of ConfigGroups, ConfigValues, and ConfigPolicies.
+message Config {
+  string sequence = 1;
+  ConfigGroup channel_group = 2;
+}
+
+// ConfigUpdate represents a delta to be applied to an existing Config.
+message ConfigUpdate {
+  string channel_id = 1;
+  ConfigGroup read_set = 2;
+  ConfigGroup write_set = 3;
+  bool isolated_data = 4;
+}
+
+// ConfigUpdateEnvelope wraps a ConfigUpdate with the required signatures.
+message ConfigUpdateEnvelope {
+  bytes config_update = 1;
+  repeated ConfigSignature signatures = 2;
+}
+
+// ConfigEnvelope wraps a Config with the last update metadata.
+message ConfigEnvelope {
+  Config config = 1;
+  Envelope last_update = 2;
+}
+
+// ConfigGroup is a recursive node in the configuration tree.
+// Fabric uses groups like: Channel, Application, Orderer, Consortiums.
+message ConfigGroup {
+  uint64 version = 1;
+  map<string, ConfigGroup> groups = 2;
+  map<string, ConfigValue> values = 3;
+  map<string, ConfigPolicy> policies = 4;
+  string mod_policy = 5;
+}
+
+// ConfigValue represents a leaf value in the configuration tree.
+message ConfigValue {
+  uint64 version = 1;
+  bytes value = 2;
+  string mod_policy = 3;
+}
+
+// ConfigPolicy represents a policy in the configuration tree.
+message ConfigPolicy {
+  uint64 version = 1;
+  Policy policy = 2;
+  string mod_policy = 3;
+}
+
+// ConfigSignature is a signature over a ConfigUpdate by an identity.
+message ConfigSignature {
+  bytes signature_header = 1;
+  bytes signature = 2;
+}
+
+// Envelope is a generic signed wrapper used by Fabric.
+message Envelope {
+  bytes payload = 1;
+  bytes signature = 2;
+}
+
+// Policy is the union of all Fabric policy types.
+message Policy {
+  PolicyType type = 1;
+  bytes value = 2;
+}
+
+enum PolicyType {
+  POLICY_TYPE_UNSPECIFIED = 0;
+  POLICY_TYPE_SIGNATURE = 1;
+  POLICY_TYPE_MSP = 2;
+  POLICY_TYPE_IMPLICIT_META = 3;
+}
+
+// SignaturePolicyEnvelope is evaluated by the policy checker.
+message SignaturePolicyEnvelope {
+  int32 version = 1;
+  SignaturePolicy rule = 2;
+  repeated MSPPrincipal identities = 3;
+}
+
+// SignaturePolicy is a recursive policy expression.
+message SignaturePolicy {
+  oneof type {
+    SignaturePolicyNOf n_out_of = 1;
+    int32 signed_by = 2;
+  }
+}
+
+// SignaturePolicyNOf requires N of the nested rules to be satisfied.
+message SignaturePolicyNOf {
+  int32 n = 1;
+  repeated SignaturePolicy rules = 2;
+}
+
+// MSPPrincipal identifies an MSP role or organization member.
+message MSPPrincipal {
+  MSPPrincipalClassification classification = 1;
+  bytes principal = 2;
+}
+
+enum MSPPrincipalClassification {
+  MSP_PRINCIPAL_CLASSIFICATION_UNSPECIFIED = 0;
+  MSP_PRINCIPAL_CLASSIFICATION_ROLE = 1;
+  MSP_PRINCIPAL_CLASSIFICATION_ORGANIZATION_UNIT = 2;
+  MSP_PRINCIPAL_CLASSIFICATION_IDENTITY = 3;
+  MSP_PRINCIPAL_CLASSIFICATION_ANONYMITY = 4;
+}
+
+// MSPRole specifies a role within an MSP.
+message MSPRole {
+  string msp_identifier = 1;
+  MSPRoleType role = 2;
+}
+
+enum MSPRoleType {
+  MSP_ROLE_TYPE_UNSPECIFIED = 0;
+  MSP_ROLE_TYPE_ADMIN = 1;
+  MSP_ROLE_TYPE_MEMBER = 2;
+  MSP_ROLE_TYPE_CLIENT = 3;
+  MSP_ROLE_TYPE_PEER = 4;
+  MSP_ROLE_TYPE_ORDERER = 5;
+}
+
+// ImplicitMetaPolicy is evaluated across all policies of a given sub-type.
+message ImplicitMetaPolicy {
+  string rule = 1;      // "ANY", "ALL", "MAJORITY"
+  string sub_policy = 2; // e.g., "Admins", "Writers", "Readers"
+}
+
+// ============================================================================
+// Application and Organization Configuration
+// ============================================================================
+
+// ApplicationConfig holds the application-specific configuration.
+message ApplicationConfig {
+  repeated Organization organizations = 1;
+  map<string, Policy> policies = 2;
+  map<string, Capability> capabilities = 3;
+  repeated AnchorPeer anchor_peers = 4;
+}
+
+// Organization represents a member organization in a consortium or channel.
+message Organization {
+  string name = 1;
+  string msp_id = 2;
+  bytes msp_config = 3;
+  map<string, Policy> policies = 4;
+  repeated AnchorPeer anchor_peers = 5;
+}
+
+// AnchorPeer defines a gossip anchor peer for an organization.
+message AnchorPeer {
+  string host = 1;
+  int32 port = 2;
+  string msp_id = 3;
+  bytes tls_cert = 4;
+}
+
+// Capability represents a channel capability string.
+message Capability {
+  string name = 1;
+  string version = 2;
+}
+
+// ============================================================================
+// Consortium and System Channel
+// ============================================================================
+
+// ConsortiumConfig defines a consortium for the system channel.
+message ConsortiumConfig {
+  string name = 1;
+  repeated Organization organizations = 2;
+  map<string, Policy> policies = 3;
+}
+
+// SystemChannelConfig is the configuration of the ordering system channel.
+message SystemChannelConfig {
+  string channel_id = 1;
+  repeated Organization orderer_organizations = 2;
+  repeated ConsortiumConfig consortiums = 3;
+  map<string, Policy> policies = 4;
+  map<string, Capability> capabilities = 5;
+}
+
+// ChannelCreationPolicy defines who can create new channels from a consortium.
+message ChannelCreationPolicy {
+  string consortium_name = 1;
+  Policy policy = 2;
+}
+
+// ============================================================================
+// Orderer Configuration
+// ============================================================================
+
+// OrdererConfig holds the orderer-specific channel configuration.
+message OrdererConfig {
+  repeated Organization organizations = 1;
+  map<string, Policy> policies = 2;
+  map<string, Capability> capabilities = 3;
+  ConsensusType consensus_type = 4;
+  BatchSize batch_size = 5;
+  BatchTimeout batch_timeout = 6;
+  repeated string channel_restrictions = 7;
+  repeated string kafka_brokers = 8;
+  bytes etcd_raft_configuration = 9;
+  State state = 10;
+}
+
+// ConsensusType identifies the ordering consensus mechanism.
+message ConsensusType {
+  string type = 1; // "solo", "kafka", "etcdraft"
+  bytes metadata = 2;
+  State state = 3;
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  STATE_NORMAL = 1;
+  STATE_MAINTENANCE = 2;
+}
+
+// BatchSize controls the block cutting behavior.
+message BatchSize {
+  int32 max_message_count = 1;
+  int32 absolute_max_bytes = 2;
+  int32 preferred_max_bytes = 3;
+}
+
+// BatchTimeout controls the block cutting timeout.
+message BatchTimeout {
+  string timeout = 1; // e.g., "2s", "500ms"
+}
+
+// EtcdRaftConfiguration is the Raft-specific consensus metadata.
+message EtcdRaftConfiguration {
+  repeated RaftNode options = 1;
+}
+
+// RaftNode represents a single Raft consensus node.
+message RaftNode {
+  string host = 1;
+  int32 port = 2;
+  string client_tls_cert = 3;
+  string server_tls_cert = 4;
+}
+
+// ============================================================================
+// Channel Configuration Snapshot
+// ============================================================================
+
+// ChannelConfigSnapshot is a flattened, human-readable view of channel config.
+message ChannelConfigSnapshot {
+  string channel_id = 1;
+  uint64 sequence = 2;
+  repeated Organization application_organizations = 3;
+  repeated Organization orderer_organizations = 4;
+  OrdererConfig orderer_config = 5;
+  map<string, Capability> capabilities = 6;
+  repeated AnchorPeer all_anchor_peers = 7;
+  map<string, Policy> policies = 8;
+  bytes config_hash = 9;
+  uint64 block_number = 10;
+}

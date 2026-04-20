@@ -1,0 +1,14 @@
+# PodDisruptionBudget for Bridge Proxy
+# Ensures at least 2 replicas are available during voluntary disruptions.
+# ISO/IEC 22301: Business continuity — maintain quorum during maintenance
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bridge-proxy
+  namespace: bridge
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: bridge-proxy

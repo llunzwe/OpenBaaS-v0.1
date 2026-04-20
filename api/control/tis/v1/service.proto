@@ -1,0 +1,670 @@
+syntax = "proto3";
+
+package control.tis.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/tis/v1;tisv1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/tis/v1/tenant.proto";
+import "control/tis/v1/identity.proto";
+import "control/tis/v1/ca.proto";
+import "control/tis/v1/credential.proto";
+import "google/protobuf/timestamp.proto";
+
+service TenantIdentityService {
+  // Tenant lifecycle
+  rpc CreateTenant(CreateTenantRequest) returns (CreateTenantResponse);
+  rpc GetTenant(TISGetTenantRequest) returns (TISGetTenantResponse);
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
+  rpc UpdateTenantStatus(UpdateTenantStatusRequest) returns (UpdateTenantStatusResponse);
+  rpc SuspendTenant(SuspendTenantRequest) returns (SuspendTenantResponse);
+  rpc TerminateTenant(TerminateTenantRequest) returns (TerminateTenantResponse);
+
+  // Identity lifecycle
+  rpc EnrollIdentity(EnrollIdentityRequest) returns (EnrollIdentityResponse);
+  rpc RenewIdentity(RenewIdentityRequest) returns (RenewIdentityResponse);
+  rpc GetIdentity(GetIdentityRequest) returns (GetIdentityResponse);
+  rpc ListIdentities(ListIdentitiesRequest) returns (ListIdentitiesResponse);
+  rpc RevokeIdentity(RevokeIdentityRequest) returns (RevokeIdentityResponse);
+
+  // MSP bundle
+  rpc GetMSPTarball(GetMSPTarballRequest) returns (GetMSPTarballResponse);
+
+  // CRL
+  rpc GetCRL(TISGetCRLRequest) returns (TISGetCRLResponse);
+  rpc GetLatestCRL(TISGetLatestCRLRequest) returns (TISGetLatestCRLResponse);
+
+  // Certificate templates
+  rpc GetCertificateTemplate(GetCertificateTemplateRequest) returns (GetCertificateTemplateResponse);
+  rpc ListCertificateTemplates(ListCertificateTemplatesRequest) returns (ListCertificateTemplatesResponse);
+
+  // HSM metadata
+  rpc GetHsmKeyMetadata(GetHsmKeyMetadataRequest) returns (GetHsmKeyMetadataResponse);
+
+  // Intermediate CA
+  rpc CreateIntermediateCA(CreateIntermediateCARequest) returns (CreateIntermediateCAResponse);
+  rpc GetIntermediateCA(GetIntermediateCARequest) returns (GetIntermediateCAResponse);
+  rpc ListIntermediateCAs(ListIntermediateCAsRequest) returns (ListIntermediateCAsResponse);
+  rpc PublishCRL(PublishCRLRequest) returns (PublishCRLResponse);
+
+  // API Keys
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyResponse);
+  rpc GetApiKey(GetApiKeyRequest) returns (GetApiKeyResponse);
+  rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse);
+  rpc RevokeApiKey(RevokeApiKeyRequest) returns (RevokeApiKeyResponse);
+
+  // MFA
+  rpc EnrollMfa(EnrollMfaRequest) returns (EnrollMfaResponse);
+  rpc VerifyMfa(VerifyMfaRequest) returns (VerifyMfaResponse);
+  rpc ListMfaEnrollments(ListMfaEnrollmentsRequest) returns (ListMfaEnrollmentsResponse);
+  rpc RevokeMfaEnrollment(RevokeMfaEnrollmentRequest) returns (RevokeMfaEnrollmentResponse);
+
+  // Service Principals
+  rpc CreateServicePrincipal(CreateServicePrincipalRequest) returns (CreateServicePrincipalResponse);
+  rpc GetServicePrincipal(GetServicePrincipalRequest) returns (GetServicePrincipalResponse);
+  rpc ListServicePrincipals(ListServicePrincipalsRequest) returns (ListServicePrincipalsResponse);
+  rpc RevokeServicePrincipal(RevokeServicePrincipalRequest) returns (RevokeServicePrincipalResponse);
+
+  // Identity Attributes
+  rpc AddIdentityAttribute(AddIdentityAttributeRequest) returns (AddIdentityAttributeResponse);
+  rpc ListIdentityAttributes(ListIdentityAttributesRequest) returns (ListIdentityAttributesResponse);
+  rpc RemoveIdentityAttribute(RemoveIdentityAttributeRequest) returns (RemoveIdentityAttributeResponse);
+
+  // Login History
+  rpc GetIdentityLoginHistory(GetIdentityLoginHistoryRequest) returns (GetIdentityLoginHistoryResponse);
+
+  // Audit
+  rpc GetTenantHistory(GetTenantHistoryRequest) returns (GetTenantHistoryResponse);
+  rpc VerifyHashChain(VerifyHashChainRequest) returns (VerifyHashChainResponse);
+}
+
+message CreateTenantRequest {
+  common.v1.RequestContext context = 1;
+  string legal_name = 2;
+  common.v1.ServiceTier tier = 3;
+  string admin_email = 4;
+  string second_admin_spiffe_id = 5;
+  string registration_number = 6;
+  string tax_id = 7;
+  common.v1.IndustrySector industry = 8;
+  common.v1.LegalFramework legal_framework = 9;
+  PhysicalAddress registered_address = 10;
+}
+
+message CreateTenantResponse {
+  oneof result {
+    Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TISGetTenantRequest {
+  common.v1.RequestContext context = 1;
+  oneof identifier {
+    string id = 2;
+    string msp_id = 3;
+  }
+}
+
+message TISGetTenantResponse {
+  oneof result {
+    Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListTenantsRequest {
+  common.v1.RequestContext context = 1;
+  common.v1.Pagination pagination = 2;
+  common.v1.TenantStatus filter_status = 3;
+  common.v1.IndustrySector filter_industry = 4;
+  common.v1.ServiceTier filter_tier = 5;
+}
+
+message ListTenantsResponse {
+  repeated Tenant tenants = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message UpdateTenantStatusRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.TenantStatus new_status = 3;
+  string reason = 4;
+  bytes authorization_signature = 5;
+}
+
+message UpdateTenantStatusResponse {
+  oneof result {
+    Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SuspendTenantRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  google.protobuf.Timestamp suspension_expires_at = 4;
+  bytes authorization_signature = 5;
+}
+
+message SuspendTenantResponse {
+  oneof result {
+    Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TerminateTenantRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  bytes authorization_signature = 4;
+  bool purge_data_after_retention = 5;
+}
+
+message TerminateTenantResponse {
+  oneof result {
+    Tenant tenant = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EnrollIdentityRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string enrollment_id = 3;
+  common.v1.IdentityType type = 4;
+  common.v1.IdentityRole role = 5;
+  bytes csr = 6;
+  repeated IdentityAttribute attributes = 7;
+}
+
+message EnrollIdentityResponse {
+  oneof result {
+    EnrollIdentitySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EnrollIdentitySuccess {
+  Identity identity = 1;
+  bytes identity_bundle = 2;
+  string bundle_encryption_key_id = 3;
+}
+
+message RenewIdentityRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  bytes csr = 3;
+}
+
+message RenewIdentityResponse {
+  oneof result {
+    Identity identity = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetIdentityRequest {
+  common.v1.RequestContext context = 1;
+  oneof identifier {
+    string id = 2;
+    string enrollment_id = 3;
+    string certificate_serial = 4;
+  }
+}
+
+message GetIdentityResponse {
+  oneof result {
+    Identity identity = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListIdentitiesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.IdentityStatus filter_status = 3;
+  common.v1.IdentityType filter_type = 4;
+  common.v1.IdentityRole filter_role = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListIdentitiesResponse {
+  repeated Identity identities = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RevokeIdentityRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  common.v1.RevocationReason reason = 3;
+  string case_number = 4;
+  string regulatory_case_reference = 5;
+  bytes authorization_signature = 6;
+}
+
+message RevokeIdentityResponse {
+  oneof result {
+    RevocationRecord revocation = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetMSPTarballRequest {
+  common.v1.RequestContext context = 1;
+  string msp_id = 2;
+  string format = 3; // "tar.gz", "json"
+}
+
+message GetMSPTarballResponse {
+  oneof result {
+    common.v1.MSPBundle bundle = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message TISGetCRLRequest {
+  common.v1.RequestContext context = 1;
+  string msp_id = 2;
+}
+
+message TISGetCRLResponse {
+  oneof result {
+    CRLResponse crl = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CRLResponse {
+  bytes crl_der = 1;
+  google.protobuf.Timestamp generated_at = 2;
+  google.protobuf.Timestamp next_update = 3;
+  int32 revoked_count = 4;
+}
+
+message TISGetLatestCRLRequest {
+  common.v1.RequestContext context = 1;
+  string msp_id = 2;
+}
+
+message TISGetLatestCRLResponse {
+  oneof result {
+    CRLResponse crl = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetCertificateTemplateRequest {
+  common.v1.RequestContext context = 1;
+  string template_id = 2;
+}
+
+message GetCertificateTemplateResponse {
+  CertificateTemplate template = 1;
+}
+
+message ListCertificateTemplatesRequest {
+  common.v1.RequestContext context = 1;
+  common.v1.IdentityType filter_type = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListCertificateTemplatesResponse {
+  repeated CertificateTemplate templates = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetHsmKeyMetadataRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+}
+
+message GetHsmKeyMetadataResponse {
+  repeated HsmKeyMetadata keys = 1;
+}
+
+message GetTenantHistoryRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  int32 start_version = 3;
+  int32 end_version = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message GetTenantHistoryResponse {
+  repeated TenantRecord records = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message VerifyHashChainRequest {
+  common.v1.RequestContext context = 1;
+  string entity_type = 2; // "tenant", "identity", "channel", etc.
+  string entity_id = 3;
+}
+
+message VerifyHashChainResponse {
+  bool valid = 1;
+  int32 verified_versions = 2;
+  string first_invalid_version = 3;
+  string error_message = 4;
+  bytes merkle_root = 5;
+}
+
+// ============================================================================
+// Intermediate CA Messages
+// ============================================================================
+
+message CreateIntermediateCARequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string parent_ca_id = 3;
+  string name = 4;
+  common.v1.KeyAlgorithm key_algorithm = 5;
+  int32 max_validity_days = 6;
+  bool auto_renewal = 7;
+}
+
+message CreateIntermediateCAResponse {
+  oneof result {
+    IntermediateCA ca = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetIntermediateCARequest {
+  common.v1.RequestContext context = 1;
+  string ca_id = 2;
+}
+
+message GetIntermediateCAResponse {
+  oneof result {
+    IntermediateCA ca = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListIntermediateCAsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListIntermediateCAsResponse {
+  repeated IntermediateCA cas = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message PublishCRLRequest {
+  common.v1.RequestContext context = 1;
+  string ca_id = 2;
+  bytes crl_der = 3;
+}
+
+message PublishCRLResponse {
+  oneof result {
+    CRLDistributionPoint distribution_point = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// API Key Messages
+// ============================================================================
+
+message CreateApiKeyRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  string name = 4;
+  string description = 5;
+  repeated string scopes = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  string ip_allowlist = 8;
+}
+
+message CreateApiKeyResponse {
+  oneof result {
+    CreateApiKeySuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CreateApiKeySuccess {
+  ApiKey api_key = 1;
+  string plaintext_key = 2; // Returned only once at creation
+}
+
+message GetApiKeyRequest {
+  common.v1.RequestContext context = 1;
+  string api_key_id = 2;
+}
+
+message GetApiKeyResponse {
+  oneof result {
+    ApiKey api_key = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListApiKeysRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  bool active_only = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListApiKeysResponse {
+  repeated ApiKey api_keys = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RevokeApiKeyRequest {
+  common.v1.RequestContext context = 1;
+  string api_key_id = 2;
+  string reason = 3;
+}
+
+message RevokeApiKeyResponse {
+  oneof result {
+    ApiKey api_key = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// MFA Messages
+// ============================================================================
+
+message EnrollMfaRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  MfaType type = 3;
+  string name = 4;
+  map<string, string> metadata = 5;
+}
+
+message EnrollMfaResponse {
+  oneof result {
+    EnrollMfaSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EnrollMfaSuccess {
+  MfaEnrollment enrollment = 1;
+  string setup_secret = 2; // TOTP secret or WebAuthn challenge
+}
+
+message VerifyMfaRequest {
+  common.v1.RequestContext context = 1;
+  string enrollment_id = 2;
+  string verification_code = 3;
+}
+
+message VerifyMfaResponse {
+  oneof result {
+    MfaEnrollment enrollment = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListMfaEnrollmentsRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  bool active_only = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListMfaEnrollmentsResponse {
+  repeated MfaEnrollment enrollments = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RevokeMfaEnrollmentRequest {
+  common.v1.RequestContext context = 1;
+  string enrollment_id = 2;
+  string reason = 3;
+}
+
+message RevokeMfaEnrollmentResponse {
+  oneof result {
+    MfaEnrollment enrollment = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Service Principal Messages
+// ============================================================================
+
+message CreateServicePrincipalRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string name = 3;
+  string description = 4;
+  repeated string roles = 5;
+  repeated string scopes = 6;
+  google.protobuf.Timestamp expires_at = 7;
+  map<string, string> attributes = 8;
+}
+
+message CreateServicePrincipalResponse {
+  oneof result {
+    CreateServicePrincipalSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CreateServicePrincipalSuccess {
+  ServicePrincipal principal = 1;
+  string plaintext_secret = 2; // Returned only once at creation
+}
+
+message GetServicePrincipalRequest {
+  common.v1.RequestContext context = 1;
+  string principal_id = 2;
+}
+
+message GetServicePrincipalResponse {
+  oneof result {
+    ServicePrincipal principal = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListServicePrincipalsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  bool active_only = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListServicePrincipalsResponse {
+  repeated ServicePrincipal principals = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RevokeServicePrincipalRequest {
+  common.v1.RequestContext context = 1;
+  string principal_id = 2;
+  string reason = 3;
+}
+
+message RevokeServicePrincipalResponse {
+  oneof result {
+    ServicePrincipal principal = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Identity Attribute Messages
+// ============================================================================
+
+message AddIdentityAttributeRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  string attribute_key = 3;
+  string attribute_value = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message AddIdentityAttributeResponse {
+  oneof result {
+    IdentityAttributeRecord attribute = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListIdentityAttributesRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  bool active_only = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListIdentityAttributesResponse {
+  repeated IdentityAttributeRecord attributes = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message RemoveIdentityAttributeRequest {
+  common.v1.RequestContext context = 1;
+  string attribute_id = 2;
+  string reason = 3;
+}
+
+message RemoveIdentityAttributeResponse {
+  oneof result {
+    RemoveIdentityAttributeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RemoveIdentityAttributeSuccess {
+  string attribute_id = 1;
+  google.protobuf.Timestamp removed_at = 2;
+}
+
+// ============================================================================
+// Login History Messages
+// ============================================================================
+
+message GetIdentityLoginHistoryRequest {
+  common.v1.RequestContext context = 1;
+  string identity_id = 2;
+  google.protobuf.Timestamp start_time = 3;
+  google.protobuf.Timestamp end_time = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message GetIdentityLoginHistoryResponse {
+  repeated IdentityLoginHistory entries = 1;
+  common.v1.PaginationResponse pagination = 2;
+}

@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package data.fabric.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/data/fabric/v1;fabricv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Checkpoint — Cryptographic Checkpoint Receipts for Regulatory Audit
+// ============================================================================
+// Merkle root hashes computed every N blocks per channel, signed by the
+// ordering service. Enables independent verification of block sequence
+// integrity without platform access for regulatory auditors.
+// ============================================================================
+
+message Checkpoint {
+  // Unique identifier for this checkpoint.
+  string checkpoint_id = 1;
+
+  // Channel this checkpoint covers.
+  string channel_id = 2;
+
+  // Inclusive start block number.
+  uint64 start_block = 3;
+
+  // Inclusive end block number.
+  uint64 end_block = 4;
+
+  // Merkle root hash of all block hashes in [start_block, end_block].
+  bytes merkle_root = 5;
+
+  // Hash of the previous checkpoint (chain of custody).
+  bytes previous_checkpoint_hash = 6;
+
+  // Ordering service signature over (channel_id || start_block || end_block || merkle_root || previous_checkpoint_hash).
+  bytes orderer_signature = 7;
+
+  // MSP ID of the signing orderer.
+  string orderer_msp_id = 8;
+
+  // When this checkpoint was created.
+  google.protobuf.Timestamp created_at = 9;
+
+  // Block hashes included in this checkpoint (for verification).
+  repeated bytes block_hashes = 10;
+
+  // Hash of this checkpoint's row (for hash chaining).
+  bytes row_hash = 11;
+}
+
+// CheckpointVerificationRequest is used by regulatory auditors to verify a sequence.
+message CheckpointVerificationRequest {
+  string channel_id = 1;
+  uint64 start_block = 2;
+  uint64 end_block = 3;
+  repeated bytes block_hashes = 4;
+}
+
+// CheckpointVerificationResponse contains the verification result.
+message CheckpointVerificationResponse {
+  bool valid = 1;
+  string checkpoint_id = 2;
+  bytes expected_merkle_root = 3;
+  bytes actual_merkle_root = 4;
+  string message = 5;
+}

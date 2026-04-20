@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "google/protobuf/timestamp.proto";
+
+// TraceContext propagates distributed tracing information across service boundaries.
+// Compatible with OpenTelemetry W3C Trace Context and Jaeger formats.
+message TraceContext {
+  // 16-byte hex-encoded trace ID (UUID v4 or OTel random).
+  string trace_id = 1;
+
+  // 8-byte hex-encoded span ID.
+  string span_id = 2;
+
+  // Whether this trace is sampled for collection.
+  bool sampled = 3;
+
+  // Trace flags as per W3C specification (bit 0 = sampled).
+  uint32 flags = 4;
+
+  // Baggage items for cross-cutting context propagation.
+  map<string, string> baggage = 5;
+
+  // Parent span ID for nested span relationships.
+  string parent_span_id = 6;
+}
+
+// MetricsSnapshot represents a point-in-time metrics export for a service.
+message MetricsSnapshot {
+  google.protobuf.Timestamp timestamp = 1;
+  string service_name = 2;
+  string instance_id = 3;
+
+  repeated Counter counters = 4;
+  repeated Gauge gauges = 5;
+  repeated Histogram histograms = 6;
+}
+
+message Counter {
+  string name = 1;
+  string description = 2;
+  map<string, string> labels = 3;
+  uint64 value = 4;
+}
+
+message Gauge {
+  string name = 1;
+  string description = 2;
+  map<string, string> labels = 3;
+  double value = 4;
+}
+
+message Histogram {
+  string name = 1;
+  string description = 2;
+  map<string, string> labels = 3;
+  uint64 count = 4;
+  double sum = 5;
+  repeated Bucket buckets = 6;
+}
+
+message Bucket {
+  double upper_bound = 1;
+  uint64 cumulative_count = 2;
+}
+
+// AuditEntry represents a structured audit log record emitted by any service.
+message AuditEntry {
+  google.protobuf.Timestamp timestamp = 1;
+  string correlation_id = 2;
+  string trace_id = 3;
+
+  // Actor information
+  string actor_spiffe_id = 4;
+  string actor_tenant_id = 5;
+  string actor_ip = 6;
+  string actor_user_agent = 7;
+
+  // Target information
+  string service = 8;
+  string resource_type = 9;
+  string resource_id = 10;
+  string action = 11; // e.g., "TENANT_CREATED", "POLICY_EVALUATED", "BLOCK_COMMITTED"
+
+  // Outcome
+  ActionOutcome outcome = 12;
+  string outcome_reason = 13;
+
+  // Integrity
+  bytes payload_hash = 14;
+  bytes attestation_hash = 15; // Hash anchored on blockchain
+}
+
+enum ActionOutcome {
+  ACTION_OUTCOME_UNSPECIFIED = 0;
+  ACTION_OUTCOME_SUCCESS = 1;
+  ACTION_OUTCOME_FAILURE = 2;
+  ACTION_OUTCOME_DENIED = 3;
+  ACTION_OUTCOME_TIMEOUT = 4;
+  ACTION_OUTCOME_PARTIAL = 5;
+}

@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package control.factory.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/factory/v1;factoryv1";
+
+import "google/protobuf/timestamp.proto";
+
+enum ChannelStatus {
+  CHANNEL_STATUS_UNSPECIFIED = 0;
+  CHANNEL_STATUS_PENDING_GENESIS = 1;
+  CHANNEL_STATUS_GENESIS_CREATED = 2;
+  CHANNEL_STATUS_PEERS_JOINING = 3;
+  CHANNEL_STATUS_ANCHOR_PEERS_SETTING = 4;
+  CHANNEL_STATUS_ACTIVE = 5;
+  CHANNEL_STATUS_DEGRADED = 6;
+  CHANNEL_STATUS_FROZEN = 7;
+  CHANNEL_STATUS_FAILED = 8;
+  CHANNEL_STATUS_ARCHIVED = 9;
+}
+
+enum PeerRole {
+  PEER_ROLE_UNSPECIFIED = 0;
+  PEER_ROLE_COMMITTING = 1;
+  PEER_ROLE_ENDORSING = 2;
+  PEER_ROLE_ANCHOR = 3;
+  PEER_ROLE_LEADER = 4;
+}
+
+enum FactorySiteLocation {
+  SITE_LOCATION_UNSPECIFIED = 0;
+  SITE_LOCATION_RACKZAR = 1;
+  SITE_LOCATION_TELONE = 2;
+  SITE_LOCATION_THIRD_SITE = 3;
+}
+
+enum ProvisioningStatus {
+  PROVISIONING_STATUS_UNSPECIFIED = 0;
+  PROVISIONING_STATUS_PENDING = 1;
+  PROVISIONING_STATUS_IN_PROGRESS = 2;
+  PROVISIONING_STATUS_COMPLETED = 3;
+  PROVISIONING_STATUS_FAILED = 4;
+  PROVISIONING_STATUS_RETRYING = 5;
+}
+
+message Channel {
+  string id = 1;
+  string channel_id = 2;
+  string consortium_name = 3;
+  repeated string member_msp_ids = 4;
+  string endorsement_policy = 5;
+  ChannelStatus status = 6;
+  bytes genesis_block_hash = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  string created_by = 10;
+  string updated_by = 11;
+}
+
+message FactoryPeerEndpoint {
+  string msp_id = 1;
+  string host = 2;
+  int32 port = 3;
+  FactorySiteLocation location = 4;
+  PeerRole role = 5;
+  bool tls_enabled = 6;
+  bytes tls_cert_hash = 7;
+}
+
+message FactoryOrdererEndpoint {
+  string msp_id = 1;
+  string host = 2;
+  int32 port = 3;
+  FactorySiteLocation location = 4;
+  int32 raft_node_id = 5;
+  bool is_leader = 6;
+  bool tls_enabled = 7;
+  bytes tls_cert_hash = 8;
+}
+
+message ConnectionProfile {
+  string channel_id = 1;
+  repeated FactoryPeerEndpoint peers = 2;
+  repeated FactoryOrdererEndpoint orderers = 3;
+  bytes tls_ca_cert = 4;
+  repeated ChannelCapability capabilities = 5;
+}
+
+message ChannelCapability {
+  string capability_type = 1;
+  string version = 2;
+}
+
+message ProvisioningTask {
+  string id = 1;
+  string channel_id = 2;
+  string operation_type = 3;
+  ProvisioningStatus status = 4;
+  string idempotency_key = 5;
+  string error_message = 6;
+  int32 retry_count = 7;
+  google.protobuf.Timestamp started_at = 8;
+  google.protobuf.Timestamp completed_at = 9;
+  google.protobuf.Timestamp last_retry_at = 10;
+
+  reserved 11 to 15;
+}

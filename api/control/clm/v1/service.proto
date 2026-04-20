@@ -1,0 +1,422 @@
+syntax = "proto3";
+
+package control.clm.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/clm/v1;clmv1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/clm/v1/chaincode.proto";
+import "data/fabric/v1/chaincode.proto";
+import "google/protobuf/timestamp.proto";
+
+service ChaincodeLifecycleManagerService {
+  rpc SubmitPackage(SubmitPackageRequest) returns (SubmitPackageResponse);
+  rpc GetPackage(GetPackageRequest) returns (GetPackageResponse);
+  rpc GetPackageSBOM(GetPackageSBOMRequest) returns (GetPackageSBOMResponse);
+
+  rpc InstallChaincode(CLMInstallChaincodeRequest) returns (CLMInstallChaincodeResponse);
+  rpc ApproveChaincode(CLMApproveChaincodeRequest) returns (CLMApproveChaincodeResponse);
+  rpc CommitChaincode(CLMCommitChaincodeRequest) returns (CLMCommitChaincodeResponse);
+  rpc GetDeployment(GetDeploymentRequest) returns (GetDeploymentResponse);
+  rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse);
+
+  // Fabric 2.x Lifecycle V2
+  rpc DefineChaincode(DefineChaincodeRequest) returns (DefineChaincodeResponse);
+  rpc GetChaincodeDefinition(GetChaincodeDefinitionRequest) returns (GetChaincodeDefinitionResponse);
+  rpc CheckCommitReadiness(CLMCheckCommitReadinessRequest) returns (CLMCheckCommitReadinessResponse);
+  rpc QueryCommittedChaincode(CLMQueryCommittedChaincodeRequest) returns (CLMQueryCommittedChaincodeResponse);
+  rpc QueryInstalledChaincodes(CLMQueryInstalledChaincodesRequest) returns (CLMQueryInstalledChaincodesResponse);
+
+  // Collections (Private Data)
+  rpc DefineCollection(DefineCollectionRequest) returns (DefineCollectionResponse);
+  rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse);
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+
+  // Build Management
+  rpc BuildChaincode(CLMBuildChaincodeRequest) returns (CLMBuildChaincodeResponse);
+  rpc GetBuildStatus(GetBuildStatusRequest) returns (GetBuildStatusResponse);
+
+  rpc EmergencyHalt(EmergencyHaltRequest) returns (EmergencyHaltResponse);
+  rpc EmergencyResume(EmergencyResumeRequest) returns (EmergencyResumeResponse);
+  rpc RollbackChaincode(RollbackChaincodeRequest) returns (RollbackChaincodeResponse);
+
+  rpc GetScanReport(GetScanReportRequest) returns (GetScanReportResponse);
+}
+
+message SubmitPackageRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  bytes package_tarball = 4;
+  string language = 5;
+  string channel_id = 6;
+  PackageType package_type = 7;
+  ContainerImageReference container_ref = 8;
+}
+
+message SubmitPackageResponse {
+  oneof result {
+    SubmitPackageSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SubmitPackageSuccess {
+  CLMChaincodePackage package = 1;
+  string scan_task_id = 2;
+}
+
+message GetPackageRequest {
+  common.v1.RequestContext context = 1;
+  string package_id = 2;
+}
+
+message GetPackageResponse {
+  oneof result {
+    GetPackageSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetPackageSuccess {
+  CLMChaincodePackage package = 1;
+  SecurityAttestation attestation = 2;
+  SBOM sbom = 3;
+}
+
+message GetPackageSBOMRequest {
+  common.v1.RequestContext context = 1;
+  string package_id = 2;
+}
+
+message GetPackageSBOMResponse {
+  oneof result {
+    SBOM sbom = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMInstallChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string package_id = 2;
+  repeated string target_peers = 3;
+}
+
+message CLMInstallChaincodeResponse {
+  oneof result {
+    CLMInstallChaincodeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMInstallChaincodeSuccess {
+  string task_id = 1;
+  repeated string installed_peers = 2;
+  repeated InstallFailure failures = 3;
+}
+
+message InstallFailure {
+  string peer_endpoint = 1;
+  string error_message = 2;
+}
+
+message CLMApproveChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string deployment_id = 2;
+  ApprovalType approval_type = 3;
+  bytes approval_signature = 4;
+}
+
+message CLMApproveChaincodeResponse {
+  oneof result {
+    CLMApproveChaincodeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMApproveChaincodeSuccess {
+  DeploymentRecord deployment = 1;
+  repeated Approval approvals = 2;
+  bool fully_approved = 3;
+}
+
+message CLMCommitChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string deployment_id = 2;
+}
+
+message CLMCommitChaincodeResponse {
+  oneof result {
+    CLMCommitChaincodeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMCommitChaincodeSuccess {
+  DeploymentRecord deployment = 1;
+  uint64 committed_block = 2;
+  bytes block_hash = 3;
+}
+
+message GetDeploymentRequest {
+  common.v1.RequestContext context = 1;
+  string deployment_id = 2;
+}
+
+message GetDeploymentResponse {
+  oneof result {
+    GetDeploymentSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetDeploymentSuccess {
+  DeploymentRecord deployment = 1;
+  repeated Approval approvals = 2;
+  SecurityAttestation attestation = 3;
+  EmergencyHaltRecord halt_record = 4;
+}
+
+message ListDeploymentsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  DeploymentStatus filter_status = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListDeploymentsResponse {
+  repeated DeploymentRecord deployments = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message EmergencyHaltRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string reason = 3;
+  repeated string cve_ids = 4;
+  string affected_channel_id = 5;
+  bytes authorization_signature = 6;
+}
+
+message EmergencyHaltResponse {
+  oneof result {
+    EmergencyHaltSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EmergencyHaltSuccess {
+  string halt_id = 1;
+  google.protobuf.Timestamp halted_at = 2;
+  repeated string notified_tenants = 3;
+}
+
+message EmergencyResumeRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string patch_deployment_id = 3;
+  bytes authorization_signature = 4;
+}
+
+message EmergencyResumeResponse {
+  oneof result {
+    EmergencyResumeSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message EmergencyResumeSuccess {
+  string deployment_id = 1;
+  google.protobuf.Timestamp resumed_at = 2;
+}
+
+message RollbackChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string target_version = 3;
+  string channel_id = 4;
+}
+
+message RollbackChaincodeResponse {
+  oneof result {
+    DeploymentRecord deployment = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetScanReportRequest {
+  common.v1.RequestContext context = 1;
+  string package_id = 2;
+}
+
+message GetScanReportResponse {
+  oneof result {
+    SecurityAttestation attestation = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Chaincode Definition (Fabric 2.x Lifecycle V2)
+// ============================================================================
+
+message DefineChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_name = 2;
+  string version = 3;
+  int64 sequence = 4;
+  bytes endorsement_policy = 5;
+  repeated data.fabric.v1.CollectionConfig collections = 6;
+  bool init_required = 7;
+  string channel_id = 8;
+  string package_id = 9;
+}
+
+message DefineChaincodeResponse {
+  oneof result {
+    ChaincodeDefinitionRecord definition = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetChaincodeDefinitionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+}
+
+message GetChaincodeDefinitionResponse {
+  oneof result {
+    ChaincodeDefinitionRecord definition = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMCheckCommitReadinessRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+}
+
+message CLMCheckCommitReadinessResponse {
+  oneof result {
+    CheckCommitReadinessSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CheckCommitReadinessSuccess {
+  map<string, bool> approvals = 1;
+  ChaincodeDefinitionRecord definition = 2;
+}
+
+message CLMQueryCommittedChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+}
+
+message CLMQueryCommittedChaincodeResponse {
+  oneof result {
+    ChaincodeDefinitionRecord definition = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CLMQueryInstalledChaincodesRequest {
+  common.v1.RequestContext context = 1;
+  string peer_endpoint = 2;
+}
+
+message CLMQueryInstalledChaincodesResponse {
+  oneof result {
+    QueryInstalledChaincodesSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message QueryInstalledChaincodesSuccess {
+  repeated CLMChaincodePackage packages = 1;
+}
+
+// ============================================================================
+// Collection Management
+// ============================================================================
+
+message DefineCollectionRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string channel_id = 3;
+  string collection_name = 4;
+  string member_org_policy = 5;
+  int32 required_peer_count = 6;
+  int32 maximum_peer_count = 7;
+  int64 block_to_live = 8;
+  bool member_only_read = 9;
+  bool member_only_write = 10;
+  bytes endorsement_policy = 11;
+}
+
+message DefineCollectionResponse {
+  oneof result {
+    ChaincodeCollection collection = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetCollectionRequest {
+  common.v1.RequestContext context = 1;
+  string collection_id = 2;
+}
+
+message GetCollectionResponse {
+  oneof result {
+    ChaincodeCollection collection = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListCollectionsRequest {
+  common.v1.RequestContext context = 1;
+  string chaincode_id = 2;
+  string channel_id = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListCollectionsResponse {
+  repeated ChaincodeCollection collections = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+// ============================================================================
+// Build Management
+// ============================================================================
+
+message CLMBuildChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string package_id = 2;
+  string builder_type = 3; // "docker", "kubernetes", "external"
+  map<string, string> build_options = 4;
+}
+
+message CLMBuildChaincodeResponse {
+  oneof result {
+    ChaincodeBuild build = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetBuildStatusRequest {
+  common.v1.RequestContext context = 1;
+  string build_id = 2;
+}
+
+message GetBuildStatusResponse {
+  oneof result {
+    ChaincodeBuild build = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}

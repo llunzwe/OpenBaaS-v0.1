@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/observability.proto";
+
+// RequestContext is propagated through every hop of a request.
+// It carries identity, correlation, tracing, and authorization context.
+message RequestContext {
+  // UUID v7 for end-to-end tracing.
+  string correlation_id = 1;
+
+  // Caller identity in SPIFFE URI format: spiffe://baas.zw/{namespace}/{service}
+  string spiffe_id = 2;
+
+  // Request timestamp.
+  google.protobuf.Timestamp timestamp = 3;
+
+  // Optional tenant scope for multi-tenant operations.
+  string tenant_id = 4;
+
+  // Distributed tracing context.
+  TraceContext trace = 5;
+
+  // Original client information (set by API Gateway, propagated inward).
+  ClientContext client = 6;
+
+  // Authorization claims asserted by the authentication layer.
+  repeated string roles = 7;
+  repeated string permissions = 8;
+
+  // Request metadata.
+  string request_id = 9;
+  string idempotency_key = 10;
+}
+
+// ClientContext captures information about the original caller.
+message ClientContext {
+  string ip_address = 1;
+  string user_agent = 2;
+  string forwarded_for = 3;
+  string geographic_region = 4; // ISO-3166 country code inferred from IP
+  string device_fingerprint = 5;
+}

@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package shared.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/shared/v1;sharedv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Billing & Metering Types
+// ============================================================================
+
+message BillingEvent {
+  string event_id = 1;
+  string tenant_id = 2;
+  string event_type = 3;
+  string resource_type = 4;
+  string resource_id = 5;
+  double quantity = 6;
+  string unit = 7;
+  double unit_price_zwl = 8;
+  double total_cost_zwl = 9;
+  map<string, string> metadata = 10;
+  bool billable = 11;
+  string invoice_id = 12;
+  google.protobuf.Timestamp event_time = 13;
+  google.protobuf.Timestamp created_at = 14;
+}
+
+message UsageRecord {
+  string record_id = 1;
+  string tenant_id = 2;
+  google.protobuf.Timestamp period_start = 3;
+  google.protobuf.Timestamp period_end = 4;
+  repeated ResourceUsage resource_usage = 5;
+  double total_amount_zwl = 6;
+  string currency_code = 7;
+  bool invoiced = 8;
+  string invoice_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ResourceUsage {
+  string resource_type = 1;
+  double quantity = 2;
+  string unit = 3;
+  double unit_price_zwl = 4;
+  double subtotal_zwl = 5;
+}
+
+message Invoice {
+  string invoice_id = 1;
+  string tenant_id = 2;
+  InvoiceStatus status = 3;
+  google.protobuf.Timestamp period_start = 4;
+  google.protobuf.Timestamp period_end = 5;
+  repeated InvoiceLineItem line_items = 6;
+  double subtotal_zwl = 7;
+  double tax_zwl = 8;
+  double total_zwl = 9;
+  double paid_zwl = 10;
+  google.protobuf.Timestamp due_date = 11;
+  google.protobuf.Timestamp paid_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+enum InvoiceStatus {
+  INVOICE_STATUS_UNSPECIFIED = 0;
+  INVOICE_STATUS_DRAFT = 1;
+  INVOICE_STATUS_ISSUED = 2;
+  INVOICE_STATUS_PAID = 3;
+  INVOICE_STATUS_OVERDUE = 4;
+  INVOICE_STATUS_CANCELLED = 5;
+  INVOICE_STATUS_DISPUTED = 6;
+}
+
+message InvoiceLineItem {
+  string description = 1;
+  string resource_type = 2;
+  double quantity = 3;
+  string unit = 4;
+  double unit_price_zwl = 5;
+  double amount_zwl = 6;
+}
+
+message PricingTier {
+  string tier_id = 1;
+  string tier_name = 2;
+  repeated PricingRule pricing_rules = 3;
+  bool active = 4;
+  google.protobuf.Timestamp effective_from = 5;
+  google.protobuf.Timestamp effective_until = 6;
+}
+
+message PricingRule {
+  string resource_type = 1;
+  string unit = 2;
+  double unit_price_zwl = 3;
+  double free_tier_allowance = 4;
+  string billing_period = 5;
+}
+
+message MeteredResource {
+  string tenant_id = 1;
+  string resource_type = 2;
+  double current_usage = 3;
+  double quota_limit = 4;
+  double utilization_percent = 5;
+  google.protobuf.Timestamp measured_at = 6;
+}

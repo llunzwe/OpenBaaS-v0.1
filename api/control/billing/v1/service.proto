@@ -1,0 +1,218 @@
+syntax = "proto3";
+
+package control.billing.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/billing/v1;billingv1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "common/v1/types.proto";
+import "shared/v1/billing.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Billing Engine Service
+// ============================================================================
+// Consumes metered usage events, applies pricing rules, generates invoices,
+// and manages payment status for Zimbabwe-dollar (ZWL) billing.
+// ============================================================================
+
+service BillingEngineService {
+  // IngestBillingEvent records a single metered usage event.
+  rpc IngestBillingEvent(IngestBillingEventRequest) returns (IngestBillingEventResponse);
+
+  // BatchIngestBillingEvent records multiple usage events atomically.
+  rpc BatchIngestBillingEvent(BatchIngestBillingEventRequest) returns (BatchIngestBillingEventResponse);
+
+  // GetUsageReport retrieves a tenant's usage for a period.
+  rpc GetUsageReport(GetUsageReportRequest) returns (GetUsageReportResponse);
+
+  // GenerateInvoice creates an invoice for a tenant's usage period.
+  rpc GenerateInvoice(GenerateInvoiceRequest) returns (GenerateInvoiceResponse);
+
+  // GetInvoice retrieves a specific invoice.
+  rpc GetInvoice(GetInvoiceRequest) returns (GetInvoiceResponse);
+
+  // ListInvoices lists invoices for a tenant.
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
+
+  // GetPricingTier retrieves a pricing tier definition.
+  rpc GetPricingTier(GetPricingTierRequest) returns (GetPricingTierResponse);
+
+  // ListPricingTiers lists all active pricing tiers.
+  rpc ListPricingTiers(ListPricingTiersRequest) returns (ListPricingTiersResponse);
+
+  // UpdatePricingTier modifies a pricing tier (admin only).
+  rpc UpdatePricingTier(UpdatePricingTierRequest) returns (UpdatePricingTierResponse);
+
+  // GetMeteredResource retrieves current utilization for a resource type.
+  rpc GetMeteredResource(GetMeteredResourceRequest) returns (GetMeteredResourceResponse);
+
+  // ListMeteredResources lists all metered resources for a tenant.
+  rpc ListMeteredResources(ListMeteredResourcesRequest) returns (ListMeteredResourcesResponse);
+}
+
+message IngestBillingEventRequest {
+  common.v1.RequestContext context = 1;
+  shared.v1.BillingEvent event = 2;
+}
+
+message IngestBillingEventResponse {
+  oneof result {
+    IngestBillingEventSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message IngestBillingEventSuccess {
+  string event_id = 1;
+  google.protobuf.Timestamp ingested_at = 2;
+  double computed_cost_zwl = 3;
+}
+
+message BatchIngestBillingEventRequest {
+  common.v1.RequestContext context = 1;
+  repeated shared.v1.BillingEvent events = 2;
+}
+
+message BatchIngestBillingEventResponse {
+  oneof result {
+    BatchIngestBillingEventSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BatchIngestBillingEventSuccess {
+  int32 ingested_count = 1;
+  int32 failed_count = 2;
+  repeated string failed_event_ids = 3;
+  double total_cost_zwl = 4;
+}
+
+message GetUsageReportRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  google.protobuf.Timestamp period_start = 3;
+  google.protobuf.Timestamp period_end = 4;
+}
+
+message GetUsageReportResponse {
+  oneof result {
+    UsageReport report = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message UsageReport {
+  string tenant_id = 1;
+  google.protobuf.Timestamp period_start = 2;
+  google.protobuf.Timestamp period_end = 3;
+  repeated shared.v1.ResourceUsage resource_usage = 4;
+  double total_amount_zwl = 5;
+  string currency_code = 6;
+  google.protobuf.Timestamp generated_at = 7;
+}
+
+message GenerateInvoiceRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  google.protobuf.Timestamp period_start = 3;
+  google.protobuf.Timestamp period_end = 4;
+}
+
+message GenerateInvoiceResponse {
+  oneof result {
+    shared.v1.Invoice invoice = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetInvoiceRequest {
+  common.v1.RequestContext context = 1;
+  string invoice_id = 2;
+}
+
+message GetInvoiceResponse {
+  oneof result {
+    shared.v1.Invoice invoice = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListInvoicesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  shared.v1.InvoiceStatus filter_status = 3;
+  google.protobuf.Timestamp start_date = 4;
+  google.protobuf.Timestamp end_date = 5;
+  common.v1.Pagination pagination = 6;
+}
+
+message ListInvoicesResponse {
+  repeated shared.v1.Invoice invoices = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message GetPricingTierRequest {
+  common.v1.RequestContext context = 1;
+  string tier_id = 2;
+}
+
+message GetPricingTierResponse {
+  oneof result {
+    shared.v1.PricingTier tier = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListPricingTiersRequest {
+  common.v1.RequestContext context = 1;
+  bool active_only = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListPricingTiersResponse {
+  repeated shared.v1.PricingTier tiers = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message UpdatePricingTierRequest {
+  common.v1.RequestContext context = 1;
+  string tier_id = 2;
+  string tier_name = 3;
+  repeated shared.v1.PricingRule pricing_rules = 4;
+  bool active = 5;
+  google.protobuf.Timestamp effective_from = 6;
+  google.protobuf.Timestamp effective_until = 7;
+}
+
+message UpdatePricingTierResponse {
+  oneof result {
+    shared.v1.PricingTier tier = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetMeteredResourceRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  string resource_type = 3;
+}
+
+message GetMeteredResourceResponse {
+  oneof result {
+    shared.v1.MeteredResource resource = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListMeteredResourcesRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListMeteredResourcesResponse {
+  repeated shared.v1.MeteredResource resources = 1;
+  common.v1.PaginationResponse pagination = 2;
+}

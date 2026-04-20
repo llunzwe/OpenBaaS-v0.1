@@ -1,0 +1,415 @@
+syntax = "proto3";
+
+package control.bridge.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/bridge/v1;bridgev1";
+
+import "common/v1/context.proto";
+import "common/v1/errors.proto";
+import "control/clm/v1/chaincode.proto";
+import "data/fabric/v1/block.proto";
+import "data/fabric/v1/chaincode.proto";
+import "data/fabric/v1/orderer.proto";
+import "data/fabric/v1/query.proto";
+import "data/fabric/v1/transaction.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Bridge Deliver Service
+// Provides block delivery, filtered block delivery, and private data delivery
+// from the Data Plane to the Control Plane.
+// ============================================================================
+
+service BridgeDeliverService {
+  // Deliver streams full blocks from the specified position.
+  rpc Deliver(DeliverRequest) returns (stream data.fabric.v1.FabricBlock);
+
+  // DeliverFiltered streams lightweight filtered blocks.
+  rpc DeliverFiltered(DeliverRequest) returns (stream data.fabric.v1.FilteredBlock);
+
+  // DeliverWithPrivateData streams blocks with private data collections.
+  rpc DeliverWithPrivateData(DeliverRequest) returns (stream data.fabric.v1.PrivateDataBlock);
+
+  // SeekPosition allows explicit positioning in the block stream.
+  rpc SeekPosition(SeekPositionRequest) returns (SeekPositionResponse);
+}
+
+// ============================================================================
+// Deliver Request and Positioning
+// ============================================================================
+
+message DeliverRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  SeekPosition start_position = 3;
+  SeekPosition stop_position = 4;
+  SeekBehavior behavior = 5;
+  string target_peer = 6; // Optional: specific peer to deliver from
+}
+
+message SeekPosition {
+  oneof type {
+    SeekNewest newest = 1;
+    SeekOldest oldest = 2;
+    SeekSpecified specified = 3;
+  }
+}
+
+message SeekNewest {}
+message SeekOldest {}
+message SeekSpecified {
+  uint64 block_number = 1;
+  bytes block_hash = 2;
+}
+
+enum SeekBehavior {
+  SEEK_BEHAVIOR_UNSPECIFIED = 0;
+  BLOCK = 1;
+  FILTERED_BLOCK = 2;
+  PRIVATE_DATA = 3;
+}
+
+// ============================================================================
+// Endorser Service (Process Proposal)
+// ============================================================================
+
+service BridgeEndorserService {
+  // ProcessProposal submits a transaction proposal to a peer for endorsement.
+  rpc ProcessProposal(ProcessProposalRequest) returns (ProcessProposalResponse);
+}
+
+message ProcessProposalRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string function = 4;
+  repeated bytes args = 5;
+  map<string, bytes> transient_map = 6;
+  string target_peer = 7;
+  bytes creator_identity = 8;
+  bytes creator_nonce = 9;
+}
+
+message ProcessProposalResponse {
+  oneof result {
+    ProposalSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ProposalSuccess {
+  bytes response_payload = 1;
+  bytes read_write_set = 2;
+  bytes endorsement = 3;
+  string endorser_msp_id = 4;
+  string endorser_endpoint = 5;
+  int32 status = 6;
+  string message = 7;
+  uint64 latency_ms = 8;
+}
+
+// ============================================================================
+// Broadcast Service (Submit to Orderer)
+// ============================================================================
+
+service BridgeBroadcastService {
+  // Broadcast submits a signed transaction to the ordering service.
+  rpc Broadcast(BroadcastRequest) returns (BroadcastResponse);
+
+  // BroadcastBatch submits multiple transactions atomically.
+  rpc BroadcastBatch(BroadcastBatchRequest) returns (BroadcastBatchResponse);
+}
+
+message BroadcastRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  bytes signed_envelope = 3;
+  string preferred_orderer = 4;
+}
+
+message BroadcastResponse {
+  oneof result {
+    BroadcastSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BroadcastSuccess {
+  string transaction_id = 1;
+  bytes orderer_signature = 2;
+  google.protobuf.Timestamp submitted_at = 3;
+}
+
+message BroadcastBatchRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  repeated bytes signed_envelopes = 3;
+}
+
+message BroadcastBatchResponse {
+  oneof result {
+    BroadcastBatchSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BroadcastBatchSuccess {
+  repeated string transaction_ids = 1;
+  google.protobuf.Timestamp submitted_at = 2;
+}
+
+// ============================================================================
+// Query Service (Read-only Data Plane Queries)
+// ============================================================================
+
+service BridgeQueryService {
+  rpc GetBlockByNumber(GetBlockByNumberRequest) returns (GetBlockByNumberResponse);
+  rpc GetBlockByHash(GetBlockByHashRequest) returns (GetBlockByHashResponse);
+  rpc GetTransactionByID(GetTransactionByIDRequest) returns (GetTransactionByIDResponse);
+  rpc QueryChainInfo(BridgeQueryChainInfoRequest) returns (BridgeQueryChainInfoResponse);
+  rpc QueryChannels(BridgeQueryChannelsRequest) returns (BridgeQueryChannelsResponse);
+  rpc QueryInstalledChaincodes(BridgeQueryInstalledChaincodesRequest) returns (BridgeQueryInstalledChaincodesResponse);
+  rpc QueryChaincodeDefinitions(QueryChaincodeDefinitionsRequest) returns (QueryChaincodeDefinitionsResponse);
+  rpc CheckCommitReadiness(BridgeCheckCommitReadinessRequest) returns (BridgeCheckCommitReadinessResponse);
+  rpc QueryCommittedChaincode(BridgeQueryCommittedChaincodeRequest) returns (BridgeQueryCommittedChaincodeResponse);
+}
+
+message GetBlockByNumberRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  uint64 block_number = 3;
+  string target_peer = 4;
+}
+
+message GetBlockByNumberResponse {
+  oneof result {
+    data.fabric.v1.FabricBlock block = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetBlockByHashRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  bytes block_hash = 3;
+  string target_peer = 4;
+}
+
+message GetBlockByHashResponse {
+  oneof result {
+    data.fabric.v1.FabricBlock block = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetTransactionByIDRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string transaction_id = 3;
+  string target_peer = 4;
+}
+
+message GetTransactionByIDResponse {
+  oneof result {
+    data.fabric.v1.FabricTransactionEnvelope envelope = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BridgeQueryChainInfoRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string target_peer = 3;
+}
+
+message BridgeQueryChainInfoResponse {
+  oneof result {
+    data.fabric.v1.QueryChainInfoResponse chain_info = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BridgeQueryChannelsRequest {
+  common.v1.RequestContext context = 1;
+  string target_peer = 2;
+}
+
+message BridgeQueryChannelsResponse {
+  oneof result {
+    data.fabric.v1.QueryChannelsResponse channels = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BridgeQueryInstalledChaincodesRequest {
+  common.v1.RequestContext context = 1;
+  string target_peer = 2;
+}
+
+message BridgeQueryInstalledChaincodesResponse {
+  oneof result {
+    data.fabric.v1.QueryInstalledChaincodesResponse chaincodes = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message QueryChaincodeDefinitionsRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string target_peer = 3;
+}
+
+message QueryChaincodeDefinitionsResponse {
+  oneof result {
+    data.fabric.v1.QueryCommittedChaincodesResponse definitions = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BridgeCheckCommitReadinessRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+  control.clm.v1.ChaincodeDefinitionRecord definition = 4;
+  string target_peer = 5;
+}
+
+message BridgeCheckCommitReadinessResponse {
+  oneof result {
+    data.fabric.v1.CheckCommitReadinessResponse readiness = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message BridgeQueryCommittedChaincodeRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string chaincode_name = 3;
+  string target_peer = 4;
+}
+
+message BridgeQueryCommittedChaincodeResponse {
+  oneof result {
+    data.fabric.v1.QueryCommittedChaincodeResponse committed = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+// ============================================================================
+// Snapshot Management
+// ============================================================================
+
+service BridgeSnapshotService {
+  rpc RequestSnapshot(RequestSnapshotRequest) returns (RequestSnapshotResponse);
+  rpc CancelSnapshot(CancelSnapshotRequest) returns (CancelSnapshotResponse);
+  rpc QuerySnapshotStatus(QuerySnapshotStatusRequest) returns (QuerySnapshotStatusResponse);
+  rpc JoinBySnapshot(JoinBySnapshotRequest) returns (JoinBySnapshotResponse);
+  rpc JoinBySnapshotStatus(JoinBySnapshotStatusRequest) returns (JoinBySnapshotStatusResponse);
+}
+
+message RequestSnapshotRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string target_peer = 3;
+}
+
+message RequestSnapshotResponse {
+  oneof result {
+    SnapshotRequestSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message SnapshotRequestSuccess {
+  string snapshot_id = 1;
+  uint64 block_number = 2;
+  google.protobuf.Timestamp requested_at = 3;
+}
+
+message CancelSnapshotRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string snapshot_id = 3;
+  string target_peer = 4;
+}
+
+message CancelSnapshotResponse {
+  oneof result {
+    CancelSnapshotSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CancelSnapshotSuccess {
+  string snapshot_id = 1;
+  google.protobuf.Timestamp cancelled_at = 2;
+}
+
+message QuerySnapshotStatusRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string snapshot_id = 3;
+  string target_peer = 4;
+}
+
+message QuerySnapshotStatusResponse {
+  oneof result {
+    data.fabric.v1.SnapshotStatus status = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message JoinBySnapshotRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string target_peer = 3;
+  string snapshot_storage_path = 4;
+}
+
+message JoinBySnapshotResponse {
+  oneof result {
+    JoinBySnapshotSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message JoinBySnapshotSuccess {
+  string task_id = 1;
+  google.protobuf.Timestamp started_at = 2;
+}
+
+message JoinBySnapshotStatusRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string target_peer = 3;
+}
+
+message JoinBySnapshotStatusResponse {
+  oneof result {
+    JoinBySnapshotStatus status = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message JoinBySnapshotStatus {
+  bool in_progress = 1;
+  int32 progress_percent = 2;
+  google.protobuf.Timestamp completed_at = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// Seek Position (for explicit stream positioning)
+// ============================================================================
+
+message SeekPositionRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string delivery_stream_id = 3;
+}
+
+message SeekPositionResponse {
+  uint64 current_block_number = 1;
+  bytes current_block_hash = 2;
+  bool is_streaming = 3;
+}

@@ -1,0 +1,237 @@
+syntax = "proto3";
+
+package control.factory.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/factory/v1;factoryv1";
+
+import "common/v1/context.proto";
+import "common/v1/types.proto";
+import "common/v1/errors.proto";
+import "control/factory/v1/channel.proto";
+import "google/protobuf/timestamp.proto";
+
+service NetworkFactoryService {
+  rpc CreateChannel(CreateChannelRequest) returns (CreateChannelResponse);
+  rpc GetChannel(GetChannelRequest) returns (GetChannelResponse);
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+  rpc UpdateChannelStatus(UpdateChannelStatusRequest) returns (UpdateChannelStatusResponse);
+  rpc AddPeer(AddPeerRequest) returns (AddPeerResponse);
+  rpc RemovePeer(RemovePeerRequest) returns (RemovePeerResponse);
+  rpc ListPeers(ListPeersRequest) returns (ListPeersResponse);
+  rpc AddOrderer(AddOrdererRequest) returns (AddOrdererResponse);
+  rpc ListOrderers(ListOrderersRequest) returns (ListOrderersResponse);
+  rpc UpdateChannelConfig(UpdateChannelConfigRequest) returns (UpdateChannelConfigResponse);
+  rpc GetConnectionProfile(GetConnectionProfileRequest) returns (GetConnectionProfileResponse);
+  rpc GetProvisioningStatus(GetProvisioningStatusRequest) returns (GetProvisioningStatusResponse);
+  rpc GetConfigHistory(GetConfigHistoryRequest) returns (GetConfigHistoryResponse);
+}
+
+message CreateChannelRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string consortium_name = 3;
+  repeated string member_msp_ids = 4;
+  string endorsement_policy = 5;
+  int32 peer_count = 6;
+  repeated FactorySiteLocation required_locations = 7;
+  repeated ChannelCapability capabilities = 8;
+}
+
+message CreateChannelResponse {
+  oneof result {
+    CreateChannelSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message CreateChannelSuccess {
+  Channel channel = 1;
+  string provisioning_task_id = 2;
+}
+
+message GetChannelRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+}
+
+message GetChannelResponse {
+  oneof result {
+    Channel channel = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message ListChannelsRequest {
+  common.v1.RequestContext context = 1;
+  string tenant_id = 2;
+  ChannelStatus filter_status = 3;
+  common.v1.Pagination pagination = 4;
+}
+
+message ListChannelsResponse {
+  repeated Channel channels = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message UpdateChannelStatusRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  ChannelStatus new_status = 3;
+  string reason = 4;
+}
+
+message UpdateChannelStatusResponse {
+  oneof result {
+    Channel channel = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message AddPeerRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  FactoryPeerEndpoint peer = 3;
+}
+
+message AddPeerResponse {
+  oneof result {
+    AddPeerSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message AddPeerSuccess {
+  string task_id = 1;
+  string peer_id = 2;
+}
+
+message RemovePeerRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  string reason = 4;
+}
+
+message RemovePeerResponse {
+  oneof result {
+    RemovePeerSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message RemovePeerSuccess {
+  string task_id = 1;
+}
+
+message ListPeersRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  PeerRole filter_role = 3;
+  FactorySiteLocation filter_location = 4;
+  common.v1.Pagination pagination = 5;
+}
+
+message ListPeersResponse {
+  repeated FactoryPeerEndpoint peers = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message AddOrdererRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  FactoryOrdererEndpoint orderer = 3;
+}
+
+message AddOrdererResponse {
+  oneof result {
+    AddOrdererSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message AddOrdererSuccess {
+  string task_id = 1;
+}
+
+message ListOrderersRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message ListOrderersResponse {
+  repeated FactoryOrdererEndpoint orderers = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message UpdateChannelConfigRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  bytes config_update_envelope = 3;
+  repeated bytes approval_signatures = 4;
+  string modification_policy = 5;
+}
+
+message UpdateChannelConfigResponse {
+  oneof result {
+    UpdateChannelConfigSuccess success = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message UpdateChannelConfigSuccess {
+  string task_id = 1;
+  bytes config_delta_hash = 2;
+}
+
+message GetConnectionProfileRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  string format = 3; // "json", "yaml"
+}
+
+message GetConnectionProfileResponse {
+  oneof result {
+    ConnectionProfile profile = 1;
+    common.v1.ErrorResponse error = 2;
+  }
+}
+
+message GetProvisioningStatusRequest {
+  common.v1.RequestContext context = 1;
+  string task_id = 2;
+}
+
+message GetProvisioningStatusResponse {
+  ProvisioningTask task = 1;
+  repeated ProvisioningStep steps = 2;
+}
+
+message ProvisioningStep {
+  string step_name = 1;
+  ProvisioningStatus status = 2;
+  string error_message = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp completed_at = 5;
+}
+
+message GetConfigHistoryRequest {
+  common.v1.RequestContext context = 1;
+  string channel_id = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message GetConfigHistoryResponse {
+  repeated ConfigHistoryEntry entries = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message ConfigHistoryEntry {
+  string id = 1;
+  string config_type = 2;
+  bytes previous_config_hash = 3;
+  bytes new_config_hash = 4;
+  uint64 block_number = 5;
+  repeated string approver_msp_ids = 6;
+  google.protobuf.Timestamp applied_at = 7;
+}

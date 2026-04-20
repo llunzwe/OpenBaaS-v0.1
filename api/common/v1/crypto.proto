@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/common/v1;commonv1";
+
+import "common/v1/types.proto";
+
+// ============================================================================
+// Post-Quantum Cryptography Types
+// ============================================================================
+// Enterprise-grade BaaS platforms must prepare for the cryptographic transition
+// to quantum-safe algorithms. These types enable hybrid classical/post-quantum
+// key generation, certificate issuance, and policy enforcement.
+// ============================================================================
+
+// QuantumSafeAlgorithm extends KeyAlgorithm with NIST-approved post-quantum
+// algorithms. These are used alongside classical algorithms in hybrid mode.
+enum QuantumSafeAlgorithm {
+  QUANTUM_SAFE_ALGORITHM_UNSPECIFIED = 0;
+
+  // NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard
+  // Kyber is the underlying algorithm; ML-KEM is the NIST standard name.
+  QUANTUM_SAFE_ALGORITHM_ML_KEM_512 = 1;
+  QUANTUM_SAFE_ALGORITHM_ML_KEM_768 = 2;
+  QUANTUM_SAFE_ALGORITHM_ML_KEM_1024 = 3;
+
+  // NIST FIPS 204: Module-Lattice-Based Digital Signature Standard
+  // Dilithium is the underlying algorithm; ML-DSA is the NIST standard name.
+  QUANTUM_SAFE_ALGORITHM_ML_DSA_44 = 4;
+  QUANTUM_SAFE_ALGORITHM_ML_DSA_65 = 5;
+  QUANTUM_SAFE_ALGORITHM_ML_DSA_87 = 6;
+
+  // NIST FIPS 205: Stateless Hash-Based Digital Signature Standard
+  QUANTUM_SAFE_ALGORITHM_SLH_DSA_SHA2_128S = 7;
+  QUANTUM_SAFE_ALGORITHM_SLH_DSA_SHA2_128F = 8;
+  QUANTUM_SAFE_ALGORITHM_SLH_DSA_SHA2_256S = 9;
+  QUANTUM_SAFE_ALGORITHM_SLH_DSA_SHA2_256F = 10;
+}
+
+// HybridKeyPair contains both a classical and a post-quantum key pair,
+// used during the transition period when both algorithms are required.
+message HybridKeyPair {
+  // Classical algorithm (e.g., ECDSA_P384).
+  KeyAlgorithm classical_algorithm = 1;
+
+  // Post-quantum algorithm (e.g., ML_DSA_65).
+  QuantumSafeAlgorithm pq_algorithm = 2;
+
+  // Classical public key bytes.
+  bytes classical_public_key = 3;
+
+  // Post-quantum public key bytes.
+  bytes pq_public_key = 4;
+
+  // Hybrid certificate that contains both public keys.
+  // The certificate is signed with the classical key (for now).
+  Certificate hybrid_certificate = 5;
+
+  // Indicates whether this key pair is approved for production use.
+  bool production_approved = 6;
+
+  // The date when this key pair was generated.
+  // Used for rotation scheduling.
+  string generated_at = 7;
+}
+
+// CryptoPolicy defines platform-wide cryptographic policy settings.
+message CryptoPolicy {
+  // Minimum classical key algorithm allowed (e.g., ECDSA_P384).
+  KeyAlgorithm min_classical_algorithm = 1;
+
+  // Whether post-quantum algorithms are enabled.
+  bool pq_enabled = 2;
+
+  // Minimum post-quantum algorithm allowed, if PQ is enabled.
+  QuantumSafeAlgorithm min_pq_algorithm = 3;
+
+  // Whether hybrid certificates (classical + PQ) are required.
+  bool hybrid_certificates_required = 4;
+
+  // Default certificate validity in days.
+  int32 default_validity_days = 5;
+
+  // Certificate renewal trigger: days before expiry to start renewal.
+  int32 renewal_trigger_days = 6;
+
+  // Whether automatic key rotation is enabled.
+  bool auto_rotation_enabled = 7;
+
+  // Key rotation interval in days.
+  int32 rotation_interval_days = 8;
+}

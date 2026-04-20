@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package control.tis.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/control/tis/v1;tisv1";
+
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============================================================================
+// Intermediate Certificate Authority
+// ============================================================================
+
+message IntermediateCA {
+  string id = 1;
+  string tenant_id = 2;
+  string parent_ca_id = 3;
+  string name = 4;
+  common.v1.Certificate certificate = 5;
+  bytes crl_distribution_point = 6;
+  string crl_distribution_url = 7;
+  google.protobuf.Timestamp next_crl_at = 8;
+  int64 issued_certificate_count = 9;
+  int64 revoked_certificate_count = 10;
+  common.v1.KeyAlgorithm key_algorithm = 11;
+  int32 max_validity_days = 12;
+  bool auto_renewal = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  string created_by = 16;
+  bytes ca_config = 17;
+}
+
+// ============================================================================
+// Certificate Chain
+// ============================================================================
+
+message CertificateChain {
+  string id = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  repeated common.v1.Certificate certificates = 4;
+  bytes chain_fingerprint = 5;
+  common.v1.KeyAlgorithm key_algorithm = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+}
+
+// ============================================================================
+// CRL Distribution Point
+// ============================================================================
+
+message CRLDistributionPoint {
+  string id = 1;
+  string ca_id = 2;
+  string tenant_id = 3;
+  string url = 4;
+  google.protobuf.Timestamp last_published_at = 5;
+  google.protobuf.Timestamp next_publish_at = 6;
+  bytes crl_hash = 7;
+  int32 revoked_count = 8;
+  bool active = 9;
+}
+
+// ============================================================================
+// Certificate Template (expanded from tenant.proto)
+// ============================================================================
+
+message CertificateTemplate {
+  string id = 1;
+  string name = 2;
+  common.v1.IdentityType identity_type = 3;
+  common.v1.KeyAlgorithm key_algorithm = 4;
+  common.v1.SignatureHash signature_hash = 5;
+  int32 max_validity_days = 6;
+  repeated string key_usage = 7;
+  repeated string extended_key_usage = 8;
+  bool require_san = 9;
+  bool auto_renewal = 10;
+  int32 renewal_trigger_days = 11;
+  google.protobuf.Timestamp created_at = 12;
+  string tenant_id = 13;
+  bool require_hardware_token = 14;
+  map<string, string> policy_oids = 15;
+}

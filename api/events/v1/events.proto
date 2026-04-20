@@ -1,0 +1,786 @@
+syntax = "proto3";
+
+package events.v1;
+
+option go_package = "github.com/sovereign-baas-kernel/gen/go/events/v1;eventsv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/types.proto";
+
+// ============================================================================
+// CloudEvent Infrastructure
+// ============================================================================
+
+message CloudEvent {
+  string spec_version = 1;
+  string type = 2;
+  string source = 3;
+  string id = 4;
+  google.protobuf.Timestamp time = 5;
+  string data_content_type = 6;
+  bytes data = 7;
+  string baas_correlation_id = 8;
+  string baas_tenant_id = 9;
+}
+
+message CloudEventEnvelope {
+  CloudEvent event = 1;
+  EventDeliveryMetadata delivery = 2;
+}
+
+message EventDeliveryMetadata {
+  string nats_subject = 1;
+  string nats_stream = 2;
+  string nats_consumer = 3;
+  uint64 delivery_attempt = 4;
+  bool redelivered = 5;
+  google.protobuf.Timestamp published_at = 6;
+  google.protobuf.Timestamp delivered_at = 7;
+  google.protobuf.Timestamp ack_deadline = 8;
+  string consumer_group = 9;
+}
+
+message DeadLetterEvent {
+  CloudEventEnvelope original = 1;
+  string failure_reason = 2;
+  uint64 max_attempts = 3;
+  google.protobuf.Timestamp dead_lettered_at = 4;
+  string dead_letter_stream = 5;
+}
+
+// ============================================================================
+// TIS Events
+// ============================================================================
+
+message TenantCreated {
+  string tenant_id = 1;
+  string msp_id = 2;
+  bytes root_certificate = 3;
+  string admin_email = 4;
+  common.v1.IndustrySector industry = 5;
+  common.v1.ServiceTier tier = 6;
+  string legal_name = 7;
+}
+
+message TenantActivated {
+  string tenant_id = 1;
+  string admin1_spiffe_id = 2;
+  string admin2_spiffe_id = 3;
+  google.protobuf.Timestamp activated_at = 4;
+}
+
+message TenantSuspended {
+  string tenant_id = 1;
+  string reason = 2;
+  string suspended_by = 3;
+  google.protobuf.Timestamp suspension_expires_at = 4;
+  string suspension_type = 5;
+}
+
+message TenantTerminated {
+  string tenant_id = 1;
+  string reason = 2;
+  google.protobuf.Timestamp terminated_at = 3;
+  bool data_purged = 4;
+}
+
+message TenantStatusChanged {
+  string tenant_id = 1;
+  string old_status = 2;
+  string new_status = 3;
+  string reason = 4;
+  string changed_by = 5;
+  google.protobuf.Timestamp changed_at = 6;
+}
+
+message IdentityEnrolled {
+  string identity_id = 1;
+  string tenant_id = 2;
+  string enrollment_id = 3;
+  common.v1.IdentityRole role = 4;
+  common.v1.IdentityType type = 5;
+  string certificate_serial = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message IdentityRevoked {
+  string identity_id = 1;
+  string tenant_id = 2;
+  common.v1.RevocationReason reason = 3;
+  string case_number = 4;
+  bytes crl = 5;
+  google.protobuf.Timestamp revoked_at = 6;
+  string regulatory_case_reference = 7;
+}
+
+message IdentityRenewed {
+  string identity_id = 1;
+  string tenant_id = 2;
+  string new_serial_number = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  google.protobuf.Timestamp renewed_at = 5;
+  string previous_serial_number = 6;
+}
+
+message IdentitySuspended {
+  string identity_id = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  google.protobuf.Timestamp suspended_at = 4;
+  string suspended_by = 5;
+}
+
+message CertificateRenewed {
+  string identity_id = 1;
+  string tenant_id = 2;
+  string new_serial_number = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  google.protobuf.Timestamp renewed_at = 5;
+}
+
+message IntermediateCACreated {
+  string ca_id = 1;
+  string tenant_id = 2;
+  string parent_ca_id = 3;
+  string certificate_serial = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message CRLPublished {
+  string ca_id = 1;
+  string tenant_id = 2;
+  string distribution_url = 3;
+  int32 revoked_count = 4;
+  google.protobuf.Timestamp published_at = 5;
+  bytes crl_hash = 6;
+}
+
+message HsmCeremonyCompleted {
+  string ceremony_id = 1;
+  string ceremony_type = 2;
+  string tenant_id = 3;
+  repeated string participants = 4;
+  bytes transcript_hash = 5;
+  google.protobuf.Timestamp completed_at = 6;
+}
+
+message ApiKeyCreated {
+  string api_key_id = 1;
+  string tenant_id = 2;
+  string identity_id = 3;
+  string key_prefix = 4;
+  repeated string scopes = 5;
+  google.protobuf.Timestamp created_at = 6;
+  string created_by = 7;
+}
+
+message ApiKeyRevoked {
+  string api_key_id = 1;
+  string tenant_id = 2;
+  string reason = 3;
+  google.protobuf.Timestamp revoked_at = 4;
+}
+
+message MfaEnrolled {
+  string enrollment_id = 1;
+  string identity_id = 2;
+  string mfa_type = 3;
+  google.protobuf.Timestamp enrolled_at = 4;
+}
+
+message AuthenticationFailed {
+  string identity_id = 1;
+  string tenant_id = 2;
+  string method = 3;
+  string failure_reason = 4;
+  google.protobuf.Timestamp attempted_at = 5;
+  string ip_address = 6;
+  int32 consecutive_failures = 7;
+}
+
+// ============================================================================
+// Network Factory Events
+// ============================================================================
+
+message ChannelActivated {
+  string channel_id = 1;
+  repeated string member_msp_ids = 2;
+  string endorsement_policy = 3;
+  bytes genesis_block_hash = 4;
+  google.protobuf.Timestamp activated_at = 5;
+}
+
+message ChannelCreated {
+  string channel_id = 1;
+  string consortium_name = 2;
+  repeated string member_msp_ids = 3;
+  string created_by = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ChannelConfigUpdated {
+  string channel_id = 1;
+  string config_type = 2;
+  bytes config_delta_hash = 3;
+  uint64 block_number = 4;
+  repeated string approver_msp_ids = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ChannelFrozen {
+  string channel_id = 1;
+  string reason = 2;
+  string frozen_by = 3;
+  google.protobuf.Timestamp frozen_at = 4;
+}
+
+message ChannelUnfrozen {
+  string channel_id = 1;
+  string reason = 2;
+  string unfrozen_by = 3;
+  google.protobuf.Timestamp unfrozen_at = 4;
+}
+
+message PeerJoined {
+  string peer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  string location = 4;
+  uint64 block_height_at_join = 5;
+}
+
+message PeerRemoved {
+  string peer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  string removed_by = 4;
+}
+
+message PeerStatusChanged {
+  string peer_endpoint = 1;
+  string channel_id = 2;
+  string old_status = 3;
+  string new_status = 4;
+  google.protobuf.Timestamp changed_at = 5;
+}
+
+message ConfigurationUpdated {
+  string channel_id = 1;
+  string config_type = 2;
+  bytes config_delta_hash = 3;
+  uint64 block_number = 4;
+  repeated string approver_msp_ids = 5;
+}
+
+message OrdererAdded {
+  string orderer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  uint32 raft_node_id = 4;
+}
+
+message OrdererRemoved {
+  string orderer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  string removed_by = 4;
+}
+
+message OrdererFailover {
+  string channel_id = 1;
+  string old_leader = 2;
+  string new_leader = 3;
+  uint64 term = 4;
+  google.protobuf.Timestamp failover_at = 5;
+}
+
+message RaftLeaderChanged {
+  string channel_id = 1;
+  int32 old_leader_raft_id = 2;
+  int32 new_leader_raft_id = 3;
+  uint64 term = 4;
+  google.protobuf.Timestamp changed_at = 5;
+}
+
+message ConsortiumCreated {
+  string consortium_id = 1;
+  string name = 2;
+  repeated string member_msp_ids = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// ============================================================================
+// CLM Events
+// ============================================================================
+
+message PackageSubmitted {
+  string package_id = 1;
+  string chaincode_id = 2;
+  string tenant_id = 3;
+  string checksum = 4;
+  common.v1.SLSALevel slsa_level = 5;
+}
+
+message ScanCompleted {
+  string package_id = 1;
+  bool passed = 2;
+  repeated string findings = 3;
+  uint32 vulnerability_count = 4;
+  uint32 critical_count = 5;
+  string scanner_version = 6;
+  google.protobuf.Timestamp scanned_at = 7;
+}
+
+message ChaincodeInstalled {
+  string package_id = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  string peer_endpoint = 4;
+  google.protobuf.Timestamp installed_at = 5;
+}
+
+message ChaincodeApproved {
+  string deployment_id = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  string msp_id = 4;
+  string approved_by = 5;
+  google.protobuf.Timestamp approved_at = 6;
+}
+
+message ChaincodeCommitted {
+  string deployment_id = 1;
+  string chaincode_id = 2;
+  string version = 3;
+  uint64 block_number = 4;
+  string channel_id = 5;
+  string committed_by = 6;
+  google.protobuf.Timestamp committed_at = 7;
+}
+
+message ChaincodeDefinitionUpdated {
+  string chaincode_id = 1;
+  string channel_id = 2;
+  int64 sequence = 3;
+  string version = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message EmergencyHalt {
+  string chaincode_id = 1;
+  string vulnerability_description = 2;
+  repeated string cve_ids = 3;
+  string halted_by = 4;
+  google.protobuf.Timestamp halted_at = 5;
+  string affected_channel_id = 6;
+}
+
+message EmergencyResume {
+  string chaincode_id = 1;
+  string patch_version = 2;
+  string resumed_by = 3;
+  google.protobuf.Timestamp resumed_at = 4;
+}
+
+message ChaincodeRollback {
+  string chaincode_id = 1;
+  string channel_id = 2;
+  string from_version = 3;
+  string to_version = 4;
+  string rolled_back_by = 5;
+  google.protobuf.Timestamp rolled_back_at = 6;
+}
+
+// ============================================================================
+// Policy Engine Events
+// ============================================================================
+
+message PolicySetUpdated {
+  string tenant_id = 1;
+  int64 new_version = 2;
+  repeated string changed_rule_ids = 3;
+  string activated_by = 4;
+  string channel_id = 5;
+}
+
+message PolicyRuleCreated {
+  string rule_id = 1;
+  string tenant_id = 2;
+  string rule_type = 3;
+  string name = 4;
+  string created_by = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message PolicyRuleUpdated {
+  string rule_id = 1;
+  string tenant_id = 2;
+  repeated string changed_fields = 3;
+  string updated_by = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message TransactionDenied {
+  string transaction_id = 1;
+  string tenant_id = 2;
+  string violated_rule_id = 3;
+  string violation_code = 4;
+  string justification = 5;
+  uint64 latency_micros = 6;
+  string channel_id = 7;
+  string chaincode_id = 8;
+}
+
+message TransactionAllowed {
+  string transaction_id = 1;
+  string tenant_id = 2;
+  string policy_set_version = 3;
+  uint64 latency_micros = 4;
+  string channel_id = 5;
+  string chaincode_id = 6;
+}
+
+message SanctionsMatch {
+  string identifier = 1;
+  string rule_id = 2;
+  string tenant_id = 3;
+  string list_source = 4;
+  string match_type = 5;
+  uint32 confidence_score = 6;
+  string transaction_id = 7;
+}
+
+message EmergencyFreeze {
+  string scope = 1;
+  string scope_id = 2;
+  string reason = 3;
+  string authorized_by = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp issued_at = 6;
+}
+
+message FreezeLifted {
+  string scope = 1;
+  string scope_id = 2;
+  string lifted_by = 3;
+  google.protobuf.Timestamp lifted_at = 4;
+}
+
+message ExceptionGranted {
+  string grant_id = 1;
+  string rule_id = 2;
+  string tenant_id = 3;
+  string granted_by = 4;
+  google.protobuf.Timestamp valid_from = 5;
+  google.protobuf.Timestamp valid_until = 6;
+}
+
+message ExceptionRevoked {
+  string grant_id = 1;
+  string rule_id = 2;
+  string tenant_id = 3;
+  string revoked_by = 4;
+  google.protobuf.Timestamp revoked_at = 5;
+}
+
+// ============================================================================
+// Oracle Gateway Events
+// ============================================================================
+
+message OracleSourceRegistered {
+  string source_id = 1;
+  string source_type = 2;
+  string endpoint = 3;
+  bytes public_key_fingerprint = 4;
+  string registered_by = 5;
+  google.protobuf.Timestamp registered_at = 6;
+}
+
+message OracleSourceVerified {
+  string source_id = 1;
+  bool verified = 2;
+  string verification_method = 3;
+  google.protobuf.Timestamp verified_at = 4;
+}
+
+message OracleDataIngested {
+  string ingestion_id = 1;
+  string source_id = 2;
+  int64 sequence = 3;
+  string transaction_id = 4;
+  bytes payload_hash = 5;
+  uint64 latency_ms = 6;
+  google.protobuf.Timestamp ingested_at = 7;
+  string target_channel = 8;
+  string target_chaincode = 9;
+}
+
+message OracleConsensusReached {
+  string consensus_id = 1;
+  repeated string source_ids = 2;
+  bytes aggregated_value_hash = 3;
+  string aggregation_method = 4;
+  google.protobuf.Timestamp reached_at = 5;
+}
+
+message OracleSequenceGap {
+  string source_id = 1;
+  string channel_id = 2;
+  int64 expected_sequence = 3;
+  int64 actual_sequence = 4;
+  int64 gap_size = 5;
+  google.protobuf.Timestamp detected_at = 6;
+}
+
+message OracleSourceSuspended {
+  string source_id = 1;
+  string reason = 2;
+  uint32 consecutive_failures = 3;
+  google.protobuf.Timestamp suspended_at = 4;
+}
+
+message OracleSourceResumed {
+  string source_id = 1;
+  string reason = 2;
+  string resumed_by = 3;
+  google.protobuf.Timestamp resumed_at = 4;
+}
+
+message OracleCircuitBreakerOpened {
+  string source_id = 1;
+  string reason = 2;
+  double deviation_percent = 3;
+  google.protobuf.Timestamp opened_at = 4;
+}
+
+message OracleCircuitBreakerClosed {
+  string source_id = 1;
+  google.protobuf.Timestamp closed_at = 2;
+}
+
+message OutboundRequestDispatched {
+  string request_id = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string callback_url = 4;
+  string transaction_id = 5;
+  google.protobuf.Timestamp dispatched_at = 6;
+}
+
+message OutboundResponseReceived {
+  string request_id = 1;
+  uint32 status_code = 2;
+  bytes response_hash = 3;
+  uint64 latency_ms = 4;
+  google.protobuf.Timestamp received_at = 5;
+}
+
+// ============================================================================
+// Compliance Engine Events
+// ============================================================================
+
+message MirrorSynced {
+  string channel_id = 1;
+  uint64 block_number = 2;
+  int64 lag_blocks = 3;
+  uint64 transactions_mirrored = 4;
+  google.protobuf.Timestamp synced_at = 5;
+}
+
+message MirrorLagAlert {
+  string channel_id = 1;
+  uint64 last_mirrored_block = 2;
+  uint64 current_ledger_block = 3;
+  int64 lag_blocks = 4;
+  google.protobuf.Timestamp detected_at = 5;
+}
+
+message MirrorPrivateDataSynced {
+  string channel_id = 1;
+  string chaincode_id = 2;
+  string collection_name = 3;
+  uint64 block_number = 4;
+  google.protobuf.Timestamp synced_at = 5;
+}
+
+message ReportGenerated {
+  string report_id = 1;
+  string tenant_id = 2;
+  string report_type = 3;
+  google.protobuf.Timestamp generated_at = 4;
+  uint64 generation_duration_ms = 5;
+}
+
+message ReportAttested {
+  string report_id = 1;
+  string attestation_id = 2;
+  string blockchain_tx_id = 3;
+  uint64 block_number = 4;
+  google.protobuf.Timestamp attested_at = 5;
+}
+
+message AnomalyDetected {
+  string anomaly_id = 1;
+  string tenant_id = 2;
+  string anomaly_type = 3;
+  common.v1.SeverityLevel severity = 4;
+  string description = 5;
+  repeated string related_transaction_ids = 6;
+  google.protobuf.Timestamp detected_at = 7;
+}
+
+message AnomalyAcknowledged {
+  string anomaly_id = 1;
+  string acknowledged_by = 2;
+  string resolution_notes = 3;
+  google.protobuf.Timestamp acknowledged_at = 4;
+  bool false_positive = 5;
+}
+
+message DataArchived {
+  string archive_id = 1;
+  string table_name = 2;
+  google.protobuf.Timestamp archive_start = 3;
+  google.protobuf.Timestamp archive_end = 4;
+  uint64 row_count = 5;
+  string minio_reference = 6;
+  bytes checksum = 7;
+  google.protobuf.Timestamp archived_at = 8;
+}
+
+message RegulatorySubmissionSent {
+  string submission_id = 1;
+  string report_id = 2;
+  string regulator_code = 3;
+  string submission_method = 4;
+  google.protobuf.Timestamp submitted_at = 5;
+}
+
+message RegulatoryAcknowledgementReceived {
+  string submission_id = 1;
+  string acknowledgement_id = 2;
+  string status = 3;
+  string rejection_reason = 4;
+  google.protobuf.Timestamp received_at = 5;
+}
+
+message ComplianceRetentionPolicyTriggered {
+  string policy_id = 1;
+  string table_name = 2;
+  google.protobuf.Timestamp archive_before = 3;
+  google.protobuf.Timestamp triggered_at = 4;
+}
+
+// ============================================================================
+// Gateway Events
+// ============================================================================
+
+message GatewayRateLimitTriggered {
+  string tenant_id = 1;
+  string identity_id = 2;
+  string route = 3;
+  uint64 current_rate = 4;
+  uint64 limit = 5;
+  google.protobuf.Timestamp triggered_at = 6;
+}
+
+message GatewayCircuitBreakerOpened {
+  string downstream_service = 1;
+  string reason = 2;
+  uint64 consecutive_errors = 3;
+  uint64 p99_latency_ms = 4;
+  google.protobuf.Timestamp opened_at = 5;
+}
+
+message GatewayCircuitBreakerClosed {
+  string downstream_service = 1;
+  uint64 probe_success_count = 2;
+  google.protobuf.Timestamp closed_at = 3;
+}
+
+message GatewayAuthenticationFailed {
+  string tenant_id = 1;
+  string identity_id = 2;
+  string method = 3;
+  string failure_reason = 4;
+  google.protobuf.Timestamp attempted_at = 5;
+  string ip_address = 6;
+}
+
+// ============================================================================
+// Bridge / Data Plane Events
+// ============================================================================
+
+message BlockCommitted {
+  string channel_id = 1;
+  uint64 block_number = 2;
+  bytes block_hash = 3;
+  uint32 transaction_count = 4;
+  uint32 invalid_tx_count = 5;
+  google.protobuf.Timestamp committed_at = 6;
+}
+
+message TransactionValidated {
+  string transaction_id = 1;
+  string channel_id = 2;
+  uint64 block_number = 3;
+  string validation_code = 4;
+  google.protobuf.Timestamp validated_at = 5;
+}
+
+message TransactionInvalidated {
+  string transaction_id = 1;
+  string channel_id = 2;
+  uint64 block_number = 3;
+  string validation_code = 4;
+  google.protobuf.Timestamp invalidated_at = 5;
+}
+
+message ChaincodeEventEmitted {
+  string transaction_id = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string event_name = 4;
+  bytes payload_hash = 5;
+  uint64 block_number = 6;
+  google.protobuf.Timestamp emitted_at = 7;
+}
+
+message PrivateDataEvent {
+  string transaction_id = 1;
+  string channel_id = 2;
+  string chaincode_id = 3;
+  string collection_name = 4;
+  string event_type = 5; // "DISTRIBUTED", "COMMITTED", "PURGED"
+  google.protobuf.Timestamp event_at = 6;
+}
+
+message ConfigUpdateApplied {
+  string channel_id = 1;
+  uint64 block_number = 2;
+  bytes config_hash = 3;
+  string update_type = 4;
+  google.protobuf.Timestamp applied_at = 5;
+}
+
+message PeerJoinedChannel {
+  string peer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  google.protobuf.Timestamp joined_at = 4;
+}
+
+message PeerLeftChannel {
+  string peer_endpoint = 1;
+  string channel_id = 2;
+  string msp_id = 3;
+  google.protobuf.Timestamp left_at = 4;
+}
+
+message SnapshotCompleted {
+  string channel_id = 1;
+  string snapshot_id = 2;
+  uint64 block_number = 3;
+  google.protobuf.Timestamp completed_at = 4;
+  string peer_endpoint = 5;
+}
